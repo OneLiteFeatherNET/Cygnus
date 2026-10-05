@@ -17,7 +17,7 @@ import java.util.Set;
  *
  * <ul>
  *   <li>{@link #LOBBY} — displays name, author, and spawn; used for lobby map setup.</li>
- *   <li>{@link #GAME} — additionally displays the slender and atmosphere categories; used for game map setup.</li>
+ *   <li>{@link #GAME} — additionally displays the slender, atmosphere and floor page categories; used for game map setup.</li>
  * </ul>
  *
  * @author Joltra
@@ -26,8 +26,8 @@ import java.util.Set;
  */
 public enum InventoryMode {
     LOBBY(new int[]{11, 13, 15}, MapDataCategory.NAME, MapDataCategory.AUTHOR, MapDataCategory.SPAWN),
-    GAME(new int[]{10, 11, 13, 15, 16}, MapDataCategory.NAME, MapDataCategory.AUTHOR, MapDataCategory.SPAWN,
-            MapDataCategory.SLENDER, MapDataCategory.ATMOSPHERE);
+    GAME(new int[]{10, 11, 12, 14, 15, 16}, MapDataCategory.NAME, MapDataCategory.AUTHOR, MapDataCategory.SPAWN,
+            MapDataCategory.SLENDER, MapDataCategory.ATMOSPHERE, MapDataCategory.FLOOR_PAGES);
 
     private final EnumSet<MapDataCategory> categories;
     private final int[] slots;

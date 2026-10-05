@@ -5,6 +5,7 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.inventory.InventoryType;
 import net.onelitefeather.cygnus.common.map.GameMapBuilder;
 import net.onelitefeather.cygnus.setup.inventory.slot.AtmosphereSlot;
+import net.onelitefeather.cygnus.setup.inventory.slot.FloorPagesSlot;
 import net.onelitefeather.cygnus.setup.inventory.slot.MultiStringSlot;
 import net.onelitefeather.cygnus.setup.inventory.slot.PositionSlot;
 import net.onelitefeather.cygnus.setup.inventory.slot.StringSlot;
@@ -62,6 +63,7 @@ public class MapDataOverviewInventory extends PersonalInventoryBuilder {
             case SPAWN -> new PositionSlot(MapDataCategory.SPAWN, mapBuilder.getSpawn());
             case SLENDER -> new PositionSlot(MapDataCategory.SLENDER, ((GameMapBuilder) mapBuilder).getSlenderSpawn());
             case ATMOSPHERE -> new AtmosphereSlot(((GameMapBuilder) mapBuilder).getAtmosphere());
+            case FLOOR_PAGES -> new FloorPagesSlot(((GameMapBuilder) mapBuilder).getFloorPages());
             default -> throw new IllegalStateException("Unknown category: " + category);
         };
     }

@@ -25,7 +25,8 @@ public enum MapDataCategory {
     SLENDER("Slender", Material.ENDER_EYE, NamedTextColor.DARK_PURPLE),
     SURVIVOR("Survivor", Material.CLOCK, NamedTextColor.GREEN),
     PAGE("Page", Material.PAPER, NamedTextColor.WHITE),
-    ATMOSPHERE("Fog", Material.CAMPFIRE, NamedTextColor.GRAY);
+    ATMOSPHERE("Fog", Material.CAMPFIRE, NamedTextColor.GRAY),
+    FLOOR_PAGES("Floor pages", Material.WHITE_CARPET, NamedTextColor.GOLD);
 
     private static final MapDataCategory[] VALUES = values();
     private static final Map<MapDataCategory, ItemStack> DEFAULT_CACHE = new EnumMap<>(MapDataCategory.class);
