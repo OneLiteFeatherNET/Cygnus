@@ -5,7 +5,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.tag.PreProcess;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.minestom.server.coordinate.Point;
+import net.minestom.server.utils.Direction;
 import net.onelitefeather.cygnus.common.Messages;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,6 +48,10 @@ public final class SetupMessages {
     public static final Component CREEK_END_PAUSE_NEEDS_TWO_POINTS;
     public static final Component CREEK_ROUTE_NOT_USABLE;
     public static final Component CREEK_POINT_HINT;
+    public static final Component FLOOR_PAGES_DISABLED;
+    public static final Component FLOOR_PAGE_COVERED;
+    public static final Component FLOOR_PAGE_NO_FULL_TOP;
+    public static final Component FLOOR_PAGES_LOCKED_HINT;
 
     static {
         SPACE_SEPARATOR = Component.text("» ", NamedTextColor.GRAY);
@@ -136,6 +143,18 @@ public final class SetupMessages {
         );
         CREEK_POINT_HINT = Messages.withPrefix(
                 Component.text("Break a block to add a point on top of it, break it again to remove the point", NamedTextColor.GRAY)
+        );
+        FLOOR_PAGES_DISABLED = Messages.withPrefix(
+                Component.text("This map does not allow floor pages. Set them up in the map overview first", NamedTextColor.RED)
+        );
+        FLOOR_PAGE_COVERED = Messages.withPrefix(
+                Component.text("A floor page needs free space above the block", NamedTextColor.RED)
+        );
+        FLOOR_PAGE_NO_FULL_TOP = Messages.withPrefix(
+                Component.text("A floor page needs a block with a full top surface", NamedTextColor.RED)
+        );
+        FLOOR_PAGES_LOCKED_HINT = Messages.withPrefix(
+                Component.text("Floor pages are locked again. The existing ones stay saved, but the game skips them", NamedTextColor.GRAY)
         );
     }
 
@@ -298,8 +317,80 @@ public final class SetupMessages {
     /**
      * Route names come from player input, so they are inserted as plain text instead of being parsed.
      */
+    /**
+     * Creates the message that a floor page would lie too close to another one.
+     *
+     * @param distance    the distance to the closest floor page
+     * @param minDistance the distance the map asks for
+     * @return the created component
+     */
+    @Contract(value = "_, _ -> new", pure = true)
+    public static @NotNull Component getFloorPageTooClose(double distance, double minDistance) {
+        return Messages.withMiniPrefix(
+                "<red>This floor page would be <gold><distance></gold> blocks from the next one, the map asks for at least <gold><min>",
+                numberTag("distance", distance), numberTag("min", minDistance));
+    }
+
+    /**
+     * Creates the line that shows how many floor pages the map has against its quota.
+     *
+     * @param floorPages how many floor pages the map has
+     * @param totalPages how many pages the map has in total
+     * @param maxFloor   how many floor pages the game will use at most
+     * @param maxShare   the share the map allows
+     * @return the created component, red if the quota is exceeded
+     */
+    @Contract(value = "_, _, _, _ -> new", pure = true)
+    public static @NotNull Component getFloorPageQuota(int floorPages, int totalPages, int maxFloor, double maxShare) {
+        TagResolver tags = TagResolver.resolver(
+                TagResolver.builder().tag("floor", Tag.inserting(Component.text(floorPages))).build(),
+                TagResolver.builder().tag("total", Tag.inserting(Component.text(totalPages))).build(),
+                TagResolver.builder().tag("share", Tag.inserting(Component.text(Math.round(maxShare * 100)))).build()
+        );
+        if (floorPages <= maxFloor) {
+            return Messages.withMiniPrefix("<gray>Floor pages: <gold><floor></gold> of <gold><total></gold> (max <gold><share>%</gold>)", tags);
+        }
+        return Messages.withMiniPrefix(
+                "<red>Floor pages: <gold><floor></gold> of <gold><total></gold> (max <gold><share>%</gold>). The game only uses <gold><max></gold> of them",
+                tags, TagResolver.builder().tag("max", Tag.inserting(Component.text(maxFloor))).build());
+    }
+
+    /**
+     * Creates the message that a floor page was created.
+     *
+     * @param position the block the page lies on
+     * @param rotation where the top edge of the page points
+     * @return the created component
+     */
+    @Contract(value = "_, _ -> new", pure = true)
+    public static @NotNull Component getFloorPageCreated(@NotNull Point position, @NotNull Direction rotation) {
+        String point = "%d, %d, %d".formatted(position.blockX(), position.blockY(), position.blockZ());
+        return Messages.withMiniPrefix("<gray>Created floor page at <gold><point></gold> facing <green><rotation>",
+                TagResolver.builder().tag("point", Tag.inserting(Component.text(point))).build(),
+                TagResolver.builder().tag("rotation", Tag.inserting(Component.text(rotation.name()))).build());
+    }
+
+    /**
+     * Creates the message that the floor page rules of the map were saved.
+     *
+     * @param rules the saved rules
+     * @return the created component
+     */
+    @Contract(value = "_ -> new", pure = true)
+    public static @NotNull Component getFloorPagesSet(@NotNull FloorPageRules rules) {
+        return Messages.withMiniPrefix(
+                "<gray>Floor pages allowed: at most <gold><share>%</gold> of all pages, at least <gold><distance></gold> blocks apart",
+                TagResolver.builder().tag("share", Tag.inserting(Component.text(Math.round(rules.maxShare() * 100)))).build(),
+                numberTag("distance", rules.minDistance()));
+    }
+
     private static TagResolver nameTag(String name) {
         return TagResolver.builder().tag("name", Tag.inserting(Component.text(name))).build();
+    }
+
+    private static TagResolver numberTag(String key, double value) {
+        String formatted = String.format(Locale.ROOT, "%.1f", value);
+        return TagResolver.builder().tag(key, Tag.inserting(Component.text(formatted))).build();
     }
 
     private static TagResolver countTag(int count) {
