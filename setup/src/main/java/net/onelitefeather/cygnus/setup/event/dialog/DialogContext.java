@@ -2,6 +2,7 @@ package net.onelitefeather.cygnus.setup.event.dialog;
 
 import net.minestom.server.coordinate.Point;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import net.onelitefeather.cygnus.common.page.PageResource;
 
 /**
@@ -19,7 +20,8 @@ public sealed interface DialogContext permits
         DialogContext.AuthorAmount,
         DialogContext.PageContent,
         DialogContext.AtmosphereContext,
-        DialogContext.CreekPauseContext {
+        DialogContext.CreekPauseContext,
+        DialogContext.FloorPagesContext {
 
     /**
      * Specific context for the update or deletion of a name.
@@ -76,6 +78,15 @@ public sealed interface DialogContext permits
      * @param endMillis   the current pause at the end, in milliseconds
      */
     record CreekPauseContext(String route, int startMillis, int endMillis) implements DialogContext {
+
+    }
+
+    /**
+     * Carries the floor page rules of a map, so the dialog can pre-fill its sliders.
+     *
+     * @param rules the current rules
+     */
+    record FloorPagesContext(FloorPageRules rules) implements DialogContext {
 
     }
 }

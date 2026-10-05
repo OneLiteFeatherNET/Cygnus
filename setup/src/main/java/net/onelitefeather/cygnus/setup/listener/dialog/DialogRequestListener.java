@@ -4,6 +4,7 @@ import net.minestom.server.entity.Player;
 import net.onelitefeather.cygnus.setup.dialog.AtmosphereDialogs;
 import net.onelitefeather.cygnus.setup.dialog.AuthorDialogs;
 import net.onelitefeather.cygnus.setup.dialog.CreekRouteDialogs;
+import net.onelitefeather.cygnus.setup.dialog.FloorPageDialogs;
 import net.onelitefeather.cygnus.setup.dialog.MapDialogs;
 import net.onelitefeather.cygnus.setup.event.dialog.DialogContext;
 import net.onelitefeather.cygnus.setup.event.dialog.DialogRequestEvent;
@@ -27,6 +28,10 @@ public class DialogRequestListener implements Consumer<DialogRequestEvent> {
                     CreekRouteDialogs.openPauseDialog(player, pauseContext);
                 }
             }
+            case FLOOR_PAGES -> FloorPageDialogs.openDialog(
+                    player,
+                    context instanceof DialogContext.FloorPagesContext(var rules) ? rules : null
+            );
             case UPDATE_NAME -> {
                 if (context instanceof DialogContext.NameContext(String name)) {
                     MapDialogs.openNameUpdateDialog(player, name);
