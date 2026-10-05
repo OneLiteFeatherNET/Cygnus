@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PageResourceAdapterTest {
 
@@ -58,5 +59,32 @@ class PageResourceAdapterTest {
         assertNotNull(pageResource);
         assertEquals(Vec.ZERO, pageResource.position());
         assertEquals(Direction.EAST, pageResource.face());
+    }
+    private static final String FLOOR_AS_JSON = """
+            {"face":"DOWN","position":{"x":0.0,"y":0.0,"z":0.0},"rotation":"EAST"}
+            """.trim();
+
+    @Test
+    void testFloorPageToJson() {
+        PageResource floorPage = new PageResource(Vec.ZERO, Direction.DOWN, Direction.EAST);
+        assertEquals(FLOOR_AS_JSON, gson.toJson(floorPage, PageResource.class));
+    }
+
+    @Test
+    void testJsonToFloorPage() {
+        PageResource floorPage = gson.fromJson(FLOOR_AS_JSON, PageResource.class);
+        assertEquals(new PageResource(Vec.ZERO, Direction.DOWN, Direction.EAST), floorPage);
+    }
+
+    @Test
+    void testFloorPageWithoutRotationIsSkipped() {
+        assertNull(gson.fromJson("{\"face\":\"DOWN\",\"position\":{\"x\":0.0,\"y\":0.0,\"z\":0.0}}", PageResource.class));
+        assertNull(gson.fromJson("{\"face\":\"DOWN\",\"position\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"rotation\":\"UP\"}", PageResource.class));
+    }
+
+    @Test
+    void testRotationOnAWallPageIsIgnored() {
+        PageResource wallPage = gson.fromJson("{\"face\":\"EAST\",\"position\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"rotation\":\"NORTH\"}", PageResource.class);
+        assertEquals(new PageResource(Vec.ZERO, Direction.EAST), wallPage);
     }
 }

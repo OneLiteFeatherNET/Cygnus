@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -74,12 +75,35 @@ class PageFacesFileTest {
     @Test
     void loadIntoLeavesTheMapUnchangedWhenNoSiblingFileExists(@TempDir Path root) {
         Path mapFile = root.resolve("map.json");
-        PageResource inlinePage = new PageResource(new Vec(1, 1, 1), Direction.UP);
+        PageResource inlinePage = new PageResource(new Vec(1, 1, 1), Direction.DOWN, Direction.WEST);
         GameMap map = new GameMap("Forest", Pos.ZERO, Pos.ZERO, Set.of(inlinePage), Set.of(), List.of(), null);
 
         GameMap merged = PageFacesFile.loadInto(mapFile, map);
 
         assertEquals(Set.of(inlinePage), merged.getPageFaces());
         assertFalse(Files.exists(root.resolve("pages.json")));
+    }
+    @Test
+    void floorPagesSurviveARoundTrip(@TempDir Path root) {
+        Path mapFile = root.resolve("map.json");
+        PageResource floorPage = new PageResource(new Vec(12, 63, 5), Direction.DOWN, Direction.EAST);
+        PageResource wallPage = new PageResource(new Vec(10, 64, 3), Direction.NORTH);
+
+        PageFacesFile.save(mapFile, Set.of(floorPage, wallPage));
+
+        assertEquals(Set.of(floorPage, wallPage), PageFacesFile.load(mapFile));
+    }
+
+    @Test
+    void aBrokenFloorPageDoesNotTakeTheFileDown(@TempDir Path root) throws IOException {
+        Path mapFile = root.resolve("map.json");
+        Files.writeString(PageFacesFile.resolve(mapFile), """
+                [
+                  {"face":"NORTH","position":{"x":10.0,"y":64.0,"z":3.0}},
+                  {"face":"DOWN","position":{"x":12.0,"y":63.0,"z":5.0}}
+                ]
+                """, StandardCharsets.UTF_8);
+
+        assertEquals(Set.of(new PageResource(new Vec(10, 64, 3), Direction.NORTH)), PageFacesFile.load(mapFile));
     }
 }

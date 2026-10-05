@@ -19,14 +19,15 @@ class PageFactoryTest {
     void testPageCreationWithInvalidDirection() {
         assertThrowsExactly(
                 IllegalArgumentException.class,
-                () -> PageFactory.createPage(new PageResource(Pos.ZERO, Direction.UP), 0),
-                "The direction " + Direction.UP + " is not supported"
+                () -> PageFactory.createPage(new PageResource(Pos.ZERO, Direction.UP), 1)
         );
-        assertThrowsExactly(
-                IllegalArgumentException.class,
-                () -> PageFactory.createPage(new PageResource(Pos.ZERO, Direction.DOWN), 0),
-                "The direction " + Direction.DOWN + " is not supported"
-        );
+    }
+
+    @Test
+    void testFloorPageCreationViaFactory(@NotNull Env env) {
+        PageResource resource = new PageResource(Pos.ZERO, Direction.DOWN, Direction.EAST);
+        PageEntity pageEntity = PageFactory.createPage(resource, 1);
+        assertEquals(resource, pageEntity.getResource());
     }
 
     @Test

@@ -4,7 +4,10 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.minestom.server.component.DataComponents;
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.coordinate.Vec;
+import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.metadata.display.ItemDisplayMeta;
+import net.minestom.server.entity.metadata.other.InteractionMeta;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.utils.Direction;
 import net.minestom.testing.Env;
@@ -133,6 +136,46 @@ class PageEntityTest {
         tickTime.setInt(pageEntity, 3);
         pageEntity.tick(0);
         assertTrue(pageEntity.isInteractable(), "the page must come back once its delay is over");
+
+        pageEntity.remove();
+        env.destroyInstance(instance);
+    }
+
+    @Test
+    void testFloorPageLiesOnTheBlock(@NotNull Env env) {
+        Instance instance = env.createFlatInstance();
+        PageResource floorSpot = new PageResource(new Vec(0, 40, 0), Direction.DOWN, Direction.EAST);
+        PageEntity pageEntity = new PageEntity(floorSpot, 1);
+        pageEntity.place(instance).join();
+
+        assertEquals(Helper.updatePosition(floorSpot), pageEntity.getPosition());
+        Entity hitBox = instance.getEntityByUuid(pageEntity.getHitBoxUUID());
+        assertNotNull(hitBox);
+        assertEquals(Helper.hitBoxPosition(floorSpot), hitBox.getPosition());
+        assertEquals(0.25f, ((InteractionMeta) hitBox.getEntityMeta()).getHeight());
+
+        pageEntity.remove();
+        env.destroyInstance(instance);
+    }
+
+    @Test
+    void testMovingBetweenWallAndFloorResizesTheHitBox(@NotNull Env env) {
+        Instance instance = env.createFlatInstance();
+        PageEntity pageEntity = placedPage(instance);
+        Entity hitBox = instance.getEntityByUuid(pageEntity.getHitBoxUUID());
+        assertNotNull(hitBox);
+        InteractionMeta meta = (InteractionMeta) hitBox.getEntityMeta();
+        assertEquals(1.0f, meta.getHeight());
+
+        PageResource floorSpot = new PageResource(new Vec(2, 40, 2), Direction.DOWN, Direction.NORTH);
+        pageEntity.moveTo(floorSpot);
+        assertEquals(0.25f, meta.getHeight(), "a page moved onto the floor needs a flat hit box");
+        assertEquals(Helper.updatePosition(floorSpot), pageEntity.spot());
+
+        PageResource wallSpot = new PageResource(new Vec(4, 40, 4), Direction.WEST);
+        pageEntity.moveTo(wallSpot);
+        assertEquals(1.0f, meta.getHeight(), "a page moved back onto a wall needs its full hit box again");
+        assertEquals(Helper.updatePosition(wallSpot), pageEntity.spot());
 
         pageEntity.remove();
         env.destroyInstance(instance);
