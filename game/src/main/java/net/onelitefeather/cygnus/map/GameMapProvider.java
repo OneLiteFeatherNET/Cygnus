@@ -16,6 +16,7 @@ import net.onelitefeather.cygnus.common.dimension.StaticDimensionPreset;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
 import net.onelitefeather.cygnus.common.map.GameMap;
 import net.onelitefeather.cygnus.common.map.filter.MapFilters;
+import net.onelitefeather.cygnus.common.page.FloorPageFilter;
 import net.onelitefeather.cygnus.common.page.PageFacesFile;
 import net.onelitefeather.cygnus.common.util.GsonHelper;
 import net.onelitefeather.cygnus.common.util.Helper;
@@ -178,7 +179,9 @@ public final class GameMapProvider extends AbstractMapProvider {
     public void loadGameMap() {
         if (this.gameMap != null) return; // idempotent
 
-        this.gameMap = readGameMap();
+        GameMap map = readGameMap();
+        // The setup only warns about floor pages beyond the rules, the game enforces them
+        this.gameMap = map.withPageFaces(FloorPageFilter.filter(map.getPageFaces(), map.getFloorPages()));
         this.gameInstance = MinecraftServer.getInstanceManager().createInstanceContainer(this.gameDimension);
         this.gameInstance.setTime(Helper.NEW_MOON_TIME);
         this.registerFalcoInstance(this.gameInstance, this.gameEntry);
