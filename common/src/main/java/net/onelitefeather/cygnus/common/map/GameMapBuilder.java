@@ -6,6 +6,7 @@ import net.minestom.server.utils.Direction;
 import net.onelitefeather.cygnus.common.creek.CreekRoute;
 import net.onelitefeather.cygnus.common.creek.CreekWaypoint;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import net.onelitefeather.cygnus.common.page.PageResource;
 import net.theevilreaper.aves.map.BaseMapBuilder;
 import org.jetbrains.annotations.Nullable;
@@ -24,6 +25,7 @@ public final class GameMapBuilder extends BaseMapBuilder {
 
     private @Nullable Pos slenderSpawn;
     private @Nullable MapAtmosphere atmosphere;
+    private @Nullable FloorPageRules floorPages;
     private final Set<PageResource> pageFaces;
     private final Set<Pos> survivorSpawns;
     private final Map<String, List<CreekWaypoint>> creekRoutes;
@@ -58,6 +60,7 @@ public final class GameMapBuilder extends BaseMapBuilder {
         this.survivorSpawns.addAll(gameMap.getSurvivorSpawns());
         this.pageFaces = new HashSet<>(gameMap.getPageFaces());
         this.atmosphere = gameMap.getAtmosphere();
+        this.floorPages = gameMap.getFloorPages();
         // Mutable on purpose: the setup adds, edits and removes routes. A name seen twice keeps the last route.
         this.creekRoutes = gameMap.getCreekRoutes().stream().collect(Collectors.toMap(
                 CreekRoute::name, route -> new ArrayList<>(route.points()), (first, last) -> last, LinkedHashMap::new));
@@ -103,7 +106,7 @@ public final class GameMapBuilder extends BaseMapBuilder {
      */
     @Override
     public GameMap build() {
-        return new GameMap(name, spawn, slenderSpawn, pageFaces, survivorSpawns, builders, atmosphere, getCreekRoutes());
+        return new GameMap(name, spawn, slenderSpawn, pageFaces, survivorSpawns, builders, atmosphere, getCreekRoutes(), floorPages);
     }
 
     /**
@@ -114,7 +117,20 @@ public final class GameMapBuilder extends BaseMapBuilder {
      * @return true if the page was added, false if a page at the position and face already exists
      */
     public boolean addPage(Vec pos, Direction face) {
-        return this.pageFaces.add(new PageResource(pos, face));
+        return this.addPage(new PageResource(pos, face));
+    }
+
+    /**
+     * Adds a new page to the map. A page counts as a duplicate when one with the same position and
+     * face exists, whatever its rotation: two floor pages cannot lie on the same block.
+     *
+     * @param page the page to add
+     * @return true if the page was added, false if a page at the position and face already exists
+     */
+    public boolean addPage(PageResource page) {
+        boolean taken = this.pageFaces.stream().anyMatch(existing ->
+                existing.face() == page.face() && existing.position().samePoint(page.position()));
+        return !taken && this.pageFaces.add(page);
     }
 
     /**
@@ -179,6 +195,24 @@ public final class GameMapBuilder extends BaseMapBuilder {
      */
     public @Nullable MapAtmosphere getAtmosphere() {
         return atmosphere;
+    }
+
+    /**
+     * Sets the rules for the floor pages of the map.
+     *
+     * @param floorPages the rules, or {@code null} to lock floor pages
+     */
+    public void setFloorPages(@Nullable FloorPageRules floorPages) {
+        this.floorPages = floorPages;
+    }
+
+    /**
+     * Returns the rules for the floor pages of the map.
+     *
+     * @return the rules, or {@code null} if floor pages are locked
+     */
+    public @Nullable FloorPageRules getFloorPages() {
+        return floorPages;
     }
 
     /**

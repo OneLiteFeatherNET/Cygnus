@@ -9,10 +9,12 @@ import com.google.gson.reflect.TypeToken;
 import net.minestom.server.coordinate.Pos;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
 import net.onelitefeather.cygnus.common.map.GameMap;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import net.onelitefeather.cygnus.common.page.PageResource;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Type;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -32,6 +34,7 @@ public final class GameMapAdapter implements JsonDeserializer<GameMap> {
     private static final String SURVIVOR_SPAWNS_KEY = "survivorSpawns";
     private static final String BUILDERS_KEY = "builders";
     private static final String ATMOSPHERE_KEY = "atmosphere";
+    private static final String FLOOR_PAGES_KEY = "floorPages";
 
     private static final Type PAGE_FACES_TYPE = TypeToken.getParameterized(Set.class, PageResource.class).getType();
     private static final Type SURVIVOR_SPAWNS_TYPE = TypeToken.getParameterized(Set.class, Pos.class).getType();
@@ -55,12 +58,16 @@ public final class GameMapAdapter implements JsonDeserializer<GameMap> {
         String name = deserializeOrDefault(object, NAME_KEY, String.class, context, "");
         Pos spawn = deserializeOrDefault(object, SPAWN_KEY, Pos.class, context, null);
         Pos slenderSpawn = deserializeOrDefault(object, SLENDER_SPAWN_KEY, Pos.class, context, null);
-        Set<PageResource> pageFaces = deserializeOrDefault(object, PAGE_FACES_KEY, PAGE_FACES_TYPE, context, Set.of());
+        Set<PageResource> pageFaces = new HashSet<>(deserializeOrDefault(object, PAGE_FACES_KEY, PAGE_FACES_TYPE, context, Set.of()));
+        // A floor page without a valid rotation is read as null, see PageResourceAdapter
+        pageFaces.remove(null);
         Set<Pos> survivorSpawns = deserializeOrDefault(object, SURVIVOR_SPAWNS_KEY, SURVIVOR_SPAWNS_TYPE, context, Set.of());
         List<String> builders = deserializeOrDefault(object, BUILDERS_KEY, BUILDERS_TYPE, context, List.of());
         MapAtmosphere atmosphere = deserializeOrDefault(object, ATMOSPHERE_KEY, MapAtmosphere.class, context, null);
 
-        return new GameMap(name, spawn, slenderSpawn, pageFaces, survivorSpawns, builders, atmosphere);
+        FloorPageRules floorPages = deserializeOrDefault(object, FLOOR_PAGES_KEY, FloorPageRules.class, context, null);
+
+        return new GameMap(name, spawn, slenderSpawn, pageFaces, survivorSpawns, builders, atmosphere, List.of(), floorPages);
     }
 
     /**

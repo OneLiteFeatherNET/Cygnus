@@ -2,6 +2,7 @@ package net.onelitefeather.cygnus.common.map;
 
 import net.onelitefeather.cygnus.common.creek.CreekRoute;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import net.theevilreaper.aves.map.BaseMap;
 import net.minestom.server.coordinate.Pos;
 import net.onelitefeather.cygnus.common.page.PageResource;
@@ -29,6 +30,7 @@ public final class GameMap extends BaseMap {
     private final @Nullable MapAtmosphere atmosphere;
     // transient like pageFaces: the routes live in a sibling creek.json (see CreekRoutesFile)
     private final transient List<CreekRoute> creekRoutes;
+    private final @Nullable FloorPageRules floorPages;
 
     /**
      * Creates a new instance from the {@link GameMap} with the given values.
@@ -75,12 +77,40 @@ public final class GameMap extends BaseMap {
             @Nullable MapAtmosphere atmosphere,
             List<CreekRoute> creekRoutes
     ) {
+        this(name, spawn, slenderSpawn, pageFaces, survivorSpawns, builders, atmosphere, creekRoutes, null);
+    }
+
+    /**
+     * Creates a map that also carries the rules for its floor pages.
+     *
+     * @param name           the name of the map
+     * @param spawn          the spawn position for the players
+     * @param slenderSpawn   the spawn position for the slender
+     * @param pageFaces      the faces for the pages
+     * @param survivorSpawns the spawn positions for the survivors
+     * @param builders       the builders for the map
+     * @param atmosphere     the fog and sky look of the map, or {@code null} for the overworld default
+     * @param creekRoutes    the routes the creek walks along
+     * @param floorPages     the rules for floor pages, or {@code null} if the map allows none
+     */
+    public GameMap(
+            String name,
+            Pos spawn,
+            Pos slenderSpawn,
+            Set<PageResource> pageFaces,
+            Set<Pos> survivorSpawns,
+            List<String> builders,
+            @Nullable MapAtmosphere atmosphere,
+            List<CreekRoute> creekRoutes,
+            @Nullable FloorPageRules floorPages
+    ) {
         super(name, spawn, builders);
         this.slenderSpawn = slenderSpawn;
         this.pageFaces = Set.copyOf(pageFaces);
         this.survivorSpawns = Set.copyOf(survivorSpawns);
         this.atmosphere = atmosphere;
         this.creekRoutes = List.copyOf(creekRoutes);
+        this.floorPages = floorPages;
     }
 
     /**
@@ -132,13 +162,22 @@ public final class GameMap extends BaseMap {
     }
 
     /**
+     * Returns the rules for the floor pages of this map.
+     *
+     * @return the rules, or {@code null} if the map allows no floor pages
+     */
+    public @Nullable FloorPageRules getFloorPages() {
+        return floorPages;
+    }
+
+    /**
      * Returns a copy of this map with other page faces.
      *
      * @param pageFaces the new page faces
      * @return the copy
      */
     public GameMap withPageFaces(Set<PageResource> pageFaces) {
-        return new GameMap(name(), spawn(), slenderSpawn, pageFaces, survivorSpawns, builders(), atmosphere, creekRoutes);
+        return new GameMap(name(), spawn(), slenderSpawn, pageFaces, survivorSpawns, builders(), atmosphere, creekRoutes, floorPages);
     }
 
     /**
@@ -148,6 +187,6 @@ public final class GameMap extends BaseMap {
      * @return the copy
      */
     public GameMap withCreekRoutes(List<CreekRoute> creekRoutes) {
-        return new GameMap(name(), spawn(), slenderSpawn, pageFaces, survivorSpawns, builders(), atmosphere, creekRoutes);
+        return new GameMap(name(), spawn(), slenderSpawn, pageFaces, survivorSpawns, builders(), atmosphere, creekRoutes, floorPages);
     }
 }
