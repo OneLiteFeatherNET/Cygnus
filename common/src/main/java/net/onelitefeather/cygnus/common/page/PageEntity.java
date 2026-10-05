@@ -1,7 +1,6 @@
 package net.onelitefeather.cygnus.common.page;
 
 import net.minestom.server.coordinate.Pos;
-import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.metadata.display.AbstractDisplayMeta;
@@ -30,15 +29,20 @@ import java.util.concurrent.CompletableFuture;
  * itself - the room around it stays as dark as it was, and the page is still hidden behind walls.
  * The sky light stays at zero so the brightness does not drift with the time of day.
  * </p>
+ * <p>
+ * A page lies either on a wall or flat on top of a block, see {@link PageResource#isFloor()}.
+ * Where the page and its hit box stand comes from {@link Helper}.
+ * </p>
  *
  * @author theEvilReaper
- * @version 1.4.0
+ * @version 1.5.0
  * @since 1.0.0
  */
 @SuppressWarnings("java:S3252")
 public final class PageEntity extends Entity implements PageCreator, PageProximityTarget {
 
-    private static final Vec HALF_BLOCK = new Vec(0, 0.5, 0);
+    private static final float WALL_HIT_BOX_HEIGHT = 1.0f;
+    private static final float FLOOR_HIT_BOX_HEIGHT = 0.25f;
     private static final long ADDITION_TIME = 1000L;
     private final Entity hitBox;
     private ItemStack pageItem;
@@ -80,7 +84,7 @@ public final class PageEntity extends Entity implements PageCreator, PageProximi
         interactionMeta.setHasNoGravity(true);
         interactionMeta.setInvisible(false);
         interactionMeta.setHasGlowingEffect(true);
-        interactionMeta.setHeight(1.0f);
+        this.applyHitBoxSize(resource);
         interactionMeta.setWidth(1.0f);
         interactionMeta.setResponse(true);
         interactionMeta.setNotifyAboutChanges(true);
@@ -155,7 +159,7 @@ public final class PageEntity extends Entity implements PageCreator, PageProximi
 
     @Override
     public CompletableFuture<Void> teleport(Pos position) {
-        this.hitBox.teleport(position.sub(HALF_BLOCK));
+        this.hitBox.teleport(Helper.hitBoxPosition(this.resource));
         return super.teleport(position);
     }
 
@@ -267,10 +271,9 @@ public final class PageEntity extends Entity implements PageCreator, PageProximi
      * @return a future that completes once both entities are in the instance
      */
     public CompletableFuture<Void> place(Instance instance) {
-        Pos position = Helper.updatePosition(this.resource.position().asPos(), this.resource.face());
         return CompletableFuture.allOf(
-                this.hitBox.setInstance(instance, position.sub(HALF_BLOCK)),
-                this.setInstance(instance, position)
+                this.hitBox.setInstance(instance, Helper.hitBoxPosition(this.resource)),
+                this.setInstance(instance, Helper.updatePosition(this.resource))
         );
     }
 
@@ -281,7 +284,9 @@ public final class PageEntity extends Entity implements PageCreator, PageProximi
      */
     void moveTo(PageResource resource) {
         this.resource = resource;
-        this.teleport(Helper.updatePosition(resource.position().asPos(), resource.face()));
+        // The spot may change between a wall and the floor, and each needs its own hit box
+        this.applyHitBoxSize(resource);
+        this.teleport(Helper.updatePosition(resource));
     }
 
     /**
@@ -293,7 +298,18 @@ public final class PageEntity extends Entity implements PageCreator, PageProximi
      * @since 2.15.0
      */
     public Pos spot() {
-        return Helper.updatePosition(this.resource.position().asPos(), this.resource.face());
+        return Helper.updatePosition(this.resource);
+    }
+
+    /**
+     * Sizes the hit box for the given spot. A floor page gets a flat box on the top surface, so it
+     * does not stand in the room and catch clicks meant for something else.
+     *
+     * @param resource the spot of the page
+     */
+    private void applyHitBoxSize(PageResource resource) {
+        InteractionMeta interactionMeta = (InteractionMeta) this.hitBox.getEntityMeta();
+        interactionMeta.setHeight(resource.isFloor() ? FLOOR_HIT_BOX_HEIGHT : WALL_HIT_BOX_HEIGHT);
     }
 
     /**
