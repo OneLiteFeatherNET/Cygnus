@@ -1,5 +1,7 @@
 package net.onelitefeather.cygnus.setup.inventory.slot;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.minestom.server.component.DataComponents;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -46,6 +49,16 @@ class PageSlotTest {
     void tearDown(@NotNull Env env) {
         env.process().eventHandler().removeChild(testNode);
         env.destroyInstance(instance, true);
+    }
+
+    @Test
+    void floorPageShowsItsRotation() {
+        PageSlot slot = new PageSlot(new PageResource(Vec.ZERO, Direction.DOWN, Direction.EAST));
+        List<Component> lore = slot.getItem().get(DataComponents.LORE);
+        assertNotNull(lore);
+        String plain = lore.stream().map(PlainTextComponentSerializer.plainText()::serialize).reduce("", String::concat);
+        assertTrue(plain.contains("Floor"), plain);
+        assertTrue(plain.contains("EAST"), plain);
     }
 
     @Test
