@@ -13,6 +13,8 @@ import net.onelitefeather.cygnus.common.creek.CreekRoutesFile;
 import net.onelitefeather.cygnus.common.creek.CreekWaypoint;
 import net.onelitefeather.cygnus.common.map.GameMap;
 import net.onelitefeather.cygnus.common.map.GameMapBuilder;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
+import net.onelitefeather.cygnus.common.page.PageResource;
 import net.onelitefeather.cygnus.setup.item.SetupItemId;
 import net.onelitefeather.cygnus.setup.map.MapDataCategory;
 import net.theevilreaper.aves.map.MapEntry;
@@ -61,6 +63,45 @@ class GameDataTest {
         assertFalse(gameData.addPage(Vec.ZERO, Direction.NORTH));
         assertTrue(gameData.addPage(Vec.ZERO, Direction.SOUTH));
 
+        env.destroyInstance(instance, true);
+    }
+
+    @Test
+    void testFloorPagesOnTheSameBlockAreDuplicates(Env env) {
+        Instance instance = env.createFlatInstance();
+        Player player = env.createPlayer(instance);
+        GameData gameData = new GameData(player, MapEntry.of(Paths.get("")));
+
+        assertTrue(gameData.addPage(new PageResource(Vec.ZERO, Direction.DOWN, Direction.NORTH)));
+        assertFalse(gameData.addPage(new PageResource(Vec.ZERO, Direction.DOWN, Direction.EAST)));
+        assertTrue(gameData.addPage(new PageResource(Vec.ZERO, Direction.NORTH)));
+
+        env.destroyInstance(instance, true);
+    }
+
+    @Test
+    void testFloorPageRulesCanBeSetAndCleared(Env env) {
+        Instance instance = env.createFlatInstance();
+        Player player = env.createPlayer(instance);
+        GameData gameData = new GameData(player, MapEntry.of(Paths.get("")));
+
+        assertNull(gameData.getFloorPageRules());
+        gameData.setFloorPageRules(new FloorPageRules(0.25, 8));
+        assertEquals(new FloorPageRules(0.25, 8), gameData.getFloorPageRules());
+
+        env.destroyInstance(instance, true);
+    }
+
+    @Test
+    void testDeletingFloorPagesLocksThem(Env env) {
+        Instance instance = env.createFlatInstance();
+        Player player = env.createPlayer(instance);
+        GameData gameData = new GameData(player, MapEntry.of(Paths.get("")));
+        gameData.setFloorPageRules(new FloorPageRules(0.25, 8));
+
+        gameData.handleDataDelete(MapDataCategory.FLOOR_PAGES);
+
+        assertNull(gameData.getFloorPageRules());
         env.destroyInstance(instance, true);
     }
 

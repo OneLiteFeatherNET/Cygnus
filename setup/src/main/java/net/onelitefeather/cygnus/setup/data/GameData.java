@@ -30,7 +30,9 @@ import net.onelitefeather.cygnus.setup.inventory.view.SurvivorViewInventory;
 import net.onelitefeather.cygnus.setup.item.SetupItemId;
 import net.onelitefeather.cygnus.setup.item.SetupItems;
 import net.onelitefeather.cygnus.setup.map.MapDataCategory;
+import net.onelitefeather.cygnus.common.page.FloorPageRules;
 import net.onelitefeather.cygnus.common.page.PageFacesFile;
+import net.onelitefeather.cygnus.common.page.PagePlacementRules;
 import net.onelitefeather.cygnus.common.page.PageResource;
 import net.onelitefeather.cygnus.setup.player.SetupPlayer;
 import net.onelitefeather.cygnus.setup.util.SetupMessages;
@@ -46,6 +48,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public class GameData extends InstanceSetupData {
 
@@ -163,19 +166,71 @@ public class GameData extends InstanceSetupData {
     }
 
     /**
-     * Adds a new {@link PageResource} to the builder and inventory
+     * Adds a new wall page to the builder and inventory.
      *
      * @param pos  of the resource
      * @param face of the resource
      * @return true if the page was added, false if a page at the position and face already exists
      */
     public boolean addPage(Vec pos, Direction face) {
-        PageResource pageResource = new PageResource(pos, face);
-        boolean added = this.gameMapBuilder.addPage(pos, face);
+        return this.addPage(new PageResource(pos, face));
+    }
+
+    /**
+     * Adds a new page to the builder and inventory.
+     *
+     * @param page the page to add
+     * @return true if the page was added, false if a page at the position and face already exists
+     */
+    public boolean addPage(PageResource page) {
+        boolean added = this.gameMapBuilder.addPage(page);
         if (added) {
-            this.pageInventory.add(new PageSlot(pageResource));
+            this.pageInventory.add(new PageSlot(page));
         }
         return added;
+    }
+
+    /**
+     * Returns every page of the map.
+     *
+     * @return the pages
+     */
+    public Set<PageResource> getPageFaces() {
+        return this.gameMapBuilder.getPageFaces();
+    }
+
+    /**
+     * Returns the rules for the floor pages of the map.
+     *
+     * @return the rules, or {@code null} if floor pages are locked
+     */
+    public @Nullable FloorPageRules getFloorPageRules() {
+        return this.gameMapBuilder.getFloorPages();
+    }
+
+    /**
+     * Sets the rules for the floor pages of the map.
+     *
+     * @param rules the rules, or {@code null} to lock floor pages
+     */
+    public void setFloorPageRules(@Nullable FloorPageRules rules) {
+        this.gameMapBuilder.setFloorPages(rules);
+        this.triggerUpdate(InventoryTarget.GENERAL);
+    }
+
+    /**
+     * Tells the given player how many floor pages the map has against its quota. Does nothing
+     * while floor pages are locked or the map has none.
+     *
+     * @param target who gets the line
+     */
+    public void sendFloorPageQuota(Player target) {
+        FloorPageRules rules = this.getFloorPageRules();
+        Set<PageResource> pages = this.getPageFaces();
+        int floorPages = PagePlacementRules.countFloorPages(pages);
+        if (rules == null || floorPages == 0) return;
+        int maxFloor = PagePlacementRules.maxFloorPages(rules, pages.size());
+        target.sendMessage(SetupMessages.getFloorPageQuota(floorPages, pages.size(), maxFloor, rules.maxShare()));
     }
 
     /**
@@ -577,6 +632,12 @@ public class GameData extends InstanceSetupData {
             case AUTHOR -> gameMapBuilder.builders("");
             case SLENDER -> gameMapBuilder.setSlenderSpawn(null);
             case ATMOSPHERE -> gameMapBuilder.setAtmosphere(null);
+            case FLOOR_PAGES -> {
+                gameMapBuilder.setFloorPages(null);
+                if (PagePlacementRules.countFloorPages(gameMapBuilder.getPageFaces()) > 0) {
+                    player.sendMessage(SetupMessages.FLOOR_PAGES_LOCKED_HINT);
+                }
+            }
             default -> throw new IllegalArgumentException("Unknown inventory category: " + category);
         }
         this.triggerUpdate(InventoryTarget.GENERAL);
@@ -615,6 +676,7 @@ public class GameData extends InstanceSetupData {
         PageFacesFile.save(mapEntry.getMapFile(), map.getPageFaces());
         CreekRoutesFile.save(mapEntry.getMapFile(), map.getCreekRoutes());
         GsonHelper.FILE_HANDLER.save(mapEntry.getMapFile(), map);
+        this.sendFloorPageQuota(this.player);
     }
 
     @Override
