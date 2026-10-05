@@ -3,8 +3,10 @@ package net.onelitefeather.cygnus.common.util;
 import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.utils.Direction;
+import net.onelitefeather.cygnus.common.page.PageResource;
 import org.jetbrains.annotations.Contract;
 
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -27,7 +29,15 @@ public final class Helper {
      */
     public static final long NEW_MOON_TIME = 114000L;
 
+    /**
+     * Pitch that lays the item display of a floor page flat. Checked in game with
+     * {@code /testpages}; flip the sign if the page shows its back.
+     */
+    public static final float FLOOR_PAGE_PITCH = 90f;
+
     private static final double PAGE_VISIBLE_OFFSET = -0.030;
+    private static final double FLOOR_PAGE_LIFT = 0.03;
+    private static final float FLOOR_TELEPORT_PITCH = 60f;
     private static final int MIN_OFFSET = 1;
     private static final int MAX_OFFSET = 30;
     private static final float MIN_SOUND_VALUE = 0.1f;
@@ -91,6 +101,40 @@ public final class Helper {
     }
 
     /**
+     * Returns where the page of the given resource is placed and how it is turned. A wall page
+     * uses {@link #updatePosition(Pos, Direction)}, a floor page lies in the middle of the top
+     * surface, lifted a little to stay visible, with its top edge pointing along its rotation.
+     *
+     * @param resource the spot of the page
+     * @return the position of the page entity
+     */
+    @Contract(pure = true)
+    public static Pos updatePosition(PageResource resource) {
+        Pos block = resource.position().asPos();
+        if (!resource.isFloor()) {
+            return updatePosition(block, resource.face());
+        }
+        Direction rotation = Objects.requireNonNull(resource.rotation());
+        return block.add(0.5, 1.0 + FLOOR_PAGE_LIFT, 0.5).withView(yawOf(rotation), FLOOR_PAGE_PITCH);
+    }
+
+    /**
+     * Returns the foot point of the hit box of a page. A wall page's hit box stands half a block
+     * below the page so it covers the page, a floor page's hit box stands on the top surface.
+     *
+     * @param resource the spot of the page
+     * @return the position of the hit box entity
+     */
+    @Contract(pure = true)
+    public static Pos hitBoxPosition(PageResource resource) {
+        Pos page = updatePosition(resource);
+        if (resource.isFloor()) {
+            return page.withY(resource.position().blockY() + 1.0);
+        }
+        return page.sub(0, 0.5, 0);
+    }
+
+    /**
      * Calculates the player teleport position standing one block in front of a page,
      * facing towards the page on the block.
      *
@@ -110,6 +154,45 @@ public final class Helper {
             case EAST  -> new Pos(x - 1.0, y, z, -90f, 0f);
             case WEST  -> new Pos(x + 1.0, y, z, 90f, 0f);
             default -> new Pos(x, y, z);
+        };
+    }
+
+    /**
+     * Calculates where a builder is put to look at the page of the given resource. For a floor
+     * page this is next to the block, where the builder stood to set it up, looking down at it.
+     *
+     * @param resource the spot of the page
+     * @return the teleport position with proper orientation
+     */
+    @Contract(pure = true)
+    public static Pos calculatePageTeleportPosition(PageResource resource) {
+        if (!resource.isFloor()) {
+            return calculatePageTeleportPosition(resource.position(), resource.face());
+        }
+        Direction rotation = Objects.requireNonNull(resource.rotation());
+        Point block = resource.position();
+        return new Pos(
+                block.blockX() + 0.5 - rotation.normalX(),
+                block.blockY() + 1.0,
+                block.blockZ() + 0.5 - rotation.normalZ(),
+                yawOf(rotation),
+                FLOOR_TELEPORT_PITCH
+        );
+    }
+
+    /**
+     * Returns the yaw of an entity looking along the given horizontal direction.
+     *
+     * @param direction the direction to look along
+     * @return the yaw
+     */
+    private static float yawOf(Direction direction) {
+        return switch (direction) {
+            case NORTH -> 180f;
+            case SOUTH -> 0f;
+            case EAST -> -90f;
+            case WEST -> 90f;
+            default -> throw new IllegalArgumentException("Found a direction that is not horizontal: " + direction);
         };
     }
 }
