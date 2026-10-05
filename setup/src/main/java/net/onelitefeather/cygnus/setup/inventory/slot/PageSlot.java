@@ -38,7 +38,11 @@ public class PageSlot extends AbstractDataSlot {
                 .customName(Component.text("Page", type.getColor()));
         List<Component> lore = new ArrayList<>();
         lore.add(Component.empty());
-        lore.add(Component.text("Face: ").append(Component.text(pageResource.face().name(), type.getColor())));
+        if (pageResource.isFloor()) {
+            lore.add(Component.text("Floor, facing: ").append(Component.text(String.valueOf(pageResource.rotation()), type.getColor())));
+        } else {
+            lore.add(Component.text("Face: ").append(Component.text(pageResource.face().name(), type.getColor())));
+        }
         lore.addAll(Components.pointToLore(MiniMessage.miniMessage(), pageResource.position(), DECIMAL_FORMAT));
         lore.add(Component.empty());
         lore.add(TELEPORT_CLICK);
@@ -55,10 +59,7 @@ public class PageSlot extends AbstractDataSlot {
         switch (click) {
             case Click.Left _ -> {
                 player.closeInventory();
-                player.teleport(Helper.calculatePageTeleportPosition(
-                        this.pageResource.position(),
-                        this.pageResource.face()
-                ));
+                player.teleport(Helper.calculatePageTeleportPosition(this.pageResource));
             }
             case Click.Right _ ->
                     EventDispatcher.call(new PlayerRemoveDataEvent(player, type, new DialogContext.PageContent(this.pageResource)));
