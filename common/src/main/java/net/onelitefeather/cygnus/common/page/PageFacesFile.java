@@ -57,7 +57,13 @@ public final class PageFacesFile {
             } catch (JsonSyntaxException exception) {
                 throw new JsonSyntaxException("Failed to parse page faces from " + pagesFile + ": " + exception.getMessage(), exception);
             }
-            return pageFaces != null ? pageFaces : Set.of();
+            if (pageFaces == null) {
+                return Set.of();
+            }
+            // A floor page without a valid rotation is read as null, see PageResourceAdapter
+            Set<PageResource> valid = new HashSet<>(pageFaces);
+            valid.remove(null);
+            return valid;
         } catch (IOException exception) {
             throw new UncheckedIOException("Failed to load page faces from " + pagesFile, exception);
         }
