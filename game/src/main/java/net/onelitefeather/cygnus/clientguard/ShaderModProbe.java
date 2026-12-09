@@ -14,6 +14,7 @@ import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.instance.block.BlockEntityType;
+import net.minestom.server.instance.block.SignTextSlot;
 import net.minestom.server.network.packet.client.play.ClientUpdateSignPacket;
 import net.minestom.server.network.packet.server.play.BlockChangePacket;
 import net.minestom.server.network.packet.server.play.BlockEntityDataPacket;
@@ -171,7 +172,7 @@ public final class ShaderModProbe {
         event.setCancelled(true);
         synchronized (session) {
             List<ShaderProbePlan.ProbeLine> batch = session.pending;
-            if (batch == null || !sign.isFrontText()) {
+            if (batch == null || sign.slot() != SignTextSlot.FRONT) {
                 LOGGER.debug("Ignoring an answer to the shader probe of {} that the probe does not wait for",
                         session.player.getUsername());
                 return;
@@ -204,7 +205,7 @@ public final class ShaderModProbe {
             Point position = session.position;
             player.sendPacket(new BlockChangePacket(position, Block.OAK_SIGN.stateId()));
             player.sendPacket(new BlockEntityDataPacket(position, SIGN_TYPE, probeSignData(batch)));
-            player.sendPacket(new OpenSignEditorPacket(position, true));
+            player.sendPacket(new OpenSignEditorPacket(position, SignTextSlot.FRONT));
             player.sendPacket(new CloseWindowPacket(0));
             session.timeout = player.scheduler()
                     .buildTask(() -> onTimeout(session))
