@@ -9,6 +9,7 @@ import net.minestom.server.event.EventDispatcher;
 import net.minestom.server.event.player.PlayerPacketEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
+import net.minestom.server.instance.block.SignTextSlot;
 import net.minestom.server.network.packet.client.play.ClientUpdateSignPacket;
 import net.minestom.server.network.packet.server.common.DisconnectPacket;
 import net.minestom.server.network.packet.server.play.BlockChangePacket;
@@ -102,7 +103,7 @@ class ShaderModProbeTest extends CygnusPlayerTestBase {
     }
 
     private static PlayerPacketEvent answer(Player player, Point position, List<String> lines) {
-        PlayerPacketEvent event = new PlayerPacketEvent(player, new ClientUpdateSignPacket(position, true, lines));
+        PlayerPacketEvent event = new PlayerPacketEvent(player, new ClientUpdateSignPacket(position, lines, SignTextSlot.FRONT));
         EventDispatcher.call(event);
         return event;
     }
@@ -286,7 +287,7 @@ class ShaderModProbeTest extends CygnusPlayerTestBase {
         install(env, config(ClientGuardConfig.Mode.KICK, true, 10));
         TestConnection connection = env.createConnection();
         Collector<OpenSignEditorPacket> opened = connection.trackIncoming(OpenSignEditorPacket.class);
-        Player player = connection.connect(instance, SPAWN);
+        connection.connect(instance, SPAWN);
         Point position = opened.collect().getFirst().position();
         int realState = instance.getBlock(position).stateId();
         Collector<BlockChangePacket> changes = connection.trackIncoming(BlockChangePacket.class);
