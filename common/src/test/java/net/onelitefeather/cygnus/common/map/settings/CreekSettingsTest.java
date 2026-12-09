@@ -12,7 +12,8 @@ class CreekSettingsTest {
     @Test
     @DisplayName("The defaults are the values the creek used before maps had settings")
     void defaultsKeepTheOldValues() {
-        assertEquals(new CreekSettings(48, 20, 35, 30, 3.0D, 15, 5.0D), CreekSettings.DEFAULT);
+        CreekSettings testSettings = new CreekSettings(48, 20, 35, 30, 3.0D, 15, 5.0D);
+        assertEquals(CreekSettings.DEFAULT, testSettings);
     }
 
     @Test
