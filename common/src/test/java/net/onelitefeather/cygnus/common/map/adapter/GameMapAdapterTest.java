@@ -2,7 +2,6 @@ package net.onelitefeather.cygnus.common.map.adapter;
 
 import net.minestom.server.color.Color;
 import net.minestom.server.coordinate.Vec;
-import net.minestom.server.utils.Direction;
 import net.onelitefeather.cygnus.common.dimension.MapAtmosphere;
 import net.onelitefeather.cygnus.common.dimension.StaticDimensionPreset;
 import net.onelitefeather.cygnus.common.map.GameMap;
