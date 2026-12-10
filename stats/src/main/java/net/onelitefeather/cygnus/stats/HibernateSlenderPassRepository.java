@@ -224,7 +224,8 @@ public final class HibernateSlenderPassRepository implements SlenderPassReposito
 
     private Adjustment credit(Session session, UUID player, SlenderPassBalance row, int amount, int maxBalance,
                               LedgerReason reason) {
-        int delta = Math.min(amount, Math.max(0, maxBalance - row.balance()));
+        int remaining = Math.max(0, maxBalance - row.balance());
+        int delta = Math.clamp(amount, 0, remaining);
         if (delta == 0) {
             return new Adjustment(row.balance(), 0);
         }

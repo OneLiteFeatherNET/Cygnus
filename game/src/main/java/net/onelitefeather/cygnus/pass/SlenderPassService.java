@@ -1,6 +1,5 @@
 package net.onelitefeather.cygnus.pass;
 
-import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
 import net.onelitefeather.cygnus.common.Messages;
 import net.onelitefeather.cygnus.stats.SlenderPassRepository;

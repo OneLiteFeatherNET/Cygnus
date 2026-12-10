@@ -132,9 +132,12 @@ public final class InMemorySlenderPassRepository implements SlenderPassRepositor
      * @return the credits of the players who received a pass
      */
     @Override
-    public synchronized CompletableFuture<Map<UUID, Adjustment>> recordRounds(Collection<UUID> survivors,
-                                                                               Collection<UUID> slenders,
-                                                                               int pityRounds, int maxBalance) {
+    public synchronized CompletableFuture<Map<UUID, Adjustment>> recordRounds(
+            Collection<UUID> survivors,
+            Collection<UUID> slenders,
+            int pityRounds,
+            int maxBalance
+    ) {
         if (pityRounds < 1) {
             throw new IllegalArgumentException("The pity threshold must be at least 1: " + pityRounds);
         }
@@ -147,8 +150,9 @@ public final class InMemorySlenderPassRepository implements SlenderPassRepositor
                 this.roundsSinceSlender.put(player, counted);
                 continue;
             }
+
             this.roundsSinceSlender.remove(player);
-            if (Math.min(1, Math.max(0, maxBalance - balanceOf(player))) > 0) {
+            if (balanceOf(player) < maxBalance) {
                 credits.put(player, record(player, 1, LedgerReason.EARNED_PITY, null));
             }
         }
@@ -173,7 +177,8 @@ public final class InMemorySlenderPassRepository implements SlenderPassRepositor
             return CompletableFuture.completedFuture(new Adjustment(balanceOf(player), 0));
         }
         this.quotaMonths.put(player, month);
-        int delta = Math.min(amount, Math.max(0, maxBalance - balanceOf(player)));
+        int remaining = Math.max(0, maxBalance - balanceOf(player));
+        int delta = Math.clamp(amount, 0, remaining);
         if (delta == 0) {
             return CompletableFuture.completedFuture(new Adjustment(balanceOf(player), 0));
         }
