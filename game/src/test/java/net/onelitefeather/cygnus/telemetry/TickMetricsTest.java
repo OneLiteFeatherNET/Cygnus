@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -236,8 +237,8 @@ class TickMetricsTest {
     void attributesAreReused() {
         assertSame(this.metrics.phaseAttributes("lobby"), this.metrics.phaseAttributes("lobby"));
         assertSame(this.metrics.sectionAttributes("creek", "gamephase"), this.metrics.sectionAttributes("creek", "gamephase"));
-        assertTrue(this.metrics.phaseAttributes("lobby") != this.metrics.phaseAttributes("waiting"));
-        assertTrue(this.metrics.sectionAttributes("creek", "gamephase") != this.metrics.sectionAttributes("creek", "lobby"));
+        assertNotSame(this.metrics.phaseAttributes("lobby"), this.metrics.phaseAttributes("waiting"));
+        assertNotSame(this.metrics.sectionAttributes("creek", "gamephase"), this.metrics.sectionAttributes("creek", "lobby"));
     }
 
     @Test

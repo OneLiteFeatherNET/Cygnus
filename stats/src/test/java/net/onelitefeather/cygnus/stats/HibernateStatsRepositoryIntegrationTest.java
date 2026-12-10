@@ -2,7 +2,6 @@ package net.onelitefeather.cygnus.stats;
 
 import io.opentelemetry.sdk.metrics.SdkMeterProvider;
 import io.opentelemetry.sdk.metrics.data.LongPointData;
-import io.opentelemetry.sdk.metrics.data.MetricData;
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import net.onelitefeather.cygnus.stats.RoundStats.Outcome;
 import net.onelitefeather.cygnus.stats.RoundStats.Role;
