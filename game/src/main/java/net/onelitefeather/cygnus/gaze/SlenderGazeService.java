@@ -40,8 +40,6 @@ import java.util.function.Supplier;
  */
 public final class SlenderGazeService implements GameFeature {
 
-
-    /** How many frames the tearing runs through. */
     /** Interval the service updates at. */
     static final int TICK_MILLIS = 100;
 

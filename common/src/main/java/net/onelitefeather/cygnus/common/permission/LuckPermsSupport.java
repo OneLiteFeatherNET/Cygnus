@@ -92,11 +92,6 @@ public final class LuckPermsSupport {
     }
 
     /**
-     * Resolves the loader class without initialising it.
-     *
-     * @return {@code true} if the class is available, {@code false} after logging a warning
-     */
-    /**
      * Reads the monthly quota of slender passes from the LuckPerms meta {@link #MONTHLY_QUOTA_META} of a player. The
      * cached user data is read, so no I/O happens.
      *
@@ -119,12 +114,17 @@ public final class LuckPermsSupport {
         }
         try {
             return Math.max(0, Integer.parseInt(value.trim()));
-        } catch (NumberFormatException exception) {
+        } catch (NumberFormatException _) {
             LOGGER.warn("The meta {} of {} is not a whole number: {}", MONTHLY_QUOTA_META, player, value);
             return 0;
         }
     }
 
+    /**
+     * Resolves the loader class without initialising it.
+     *
+     * @return {@code true} if the class is available, {@code false} after logging a warning
+     */
     private static boolean detect() {
         try {
             Class.forName(LOADER_CLASS, false, LuckPermsSupport.class.getClassLoader());
