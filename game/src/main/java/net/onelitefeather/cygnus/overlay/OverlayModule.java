@@ -7,10 +7,11 @@ import net.minestom.server.event.EventNode;
 import net.onelitefeather.cygnus.GameFeature;
 import net.onelitefeather.cygnus.blood.BloodSplatterService;
 import net.onelitefeather.cygnus.common.config.GameConfig;
-import net.onelitefeather.cygnus.gaze.BossBarGazeSignal;
+import net.onelitefeather.cygnus.gaze.PostEffectGazeSignal;
 import net.onelitefeather.cygnus.gaze.SlenderGaze;
 import net.onelitefeather.cygnus.gaze.SlenderGazeService;
 import net.onelitefeather.cygnus.glitch.PageGlitchService;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.stamina.StaminaService;
 import net.onelitefeather.cygnus.team.TeamHelper;
 import net.onelitefeather.cygnus.visibility.VisibilityRules;
@@ -34,7 +35,7 @@ public final class OverlayModule implements GameFeature {
 
     private final EventNode<Event> node = EventNode.all("overlay");
 
-    private final BossBarGazeSignal gazeSignal;
+    private final PostEffectGazeSignal gazeSignal;
     private final SlenderGazeService slenderGazeService;
     private final PageGlitchService pageGlitchService;
     private final BloodSplatterService bloodSplatterService;
@@ -47,13 +48,14 @@ public final class OverlayModule implements GameFeature {
      * @param pageGlitch     how the slender's own screen tears as pages are found
      * @param teamService    the teams of the round
      * @param staminaService the stamina the tunnel vision follows
+     * @param postEffects    the owner of the players' post effects, which the glitch is shown through
      * @param sections       measures how long the gaze and the tunnel vision updates take
      * @since 2.15.0
      */
     public OverlayModule(GameConfig.Glitch glitch, GameConfig.PageGlitch pageGlitch, TeamService teamService,
-                         StaminaService staminaService, TickSections sections) {
+                         StaminaService staminaService, PostEffectService postEffects, TickSections sections) {
         ScreenOverlay screenOverlay = new EquipmentScreenOverlay();
-        this.gazeSignal = new BossBarGazeSignal();
+        this.gazeSignal = new PostEffectGazeSignal(postEffects);
         this.slenderGazeService = new SlenderGazeService(
                 this.gazeSignal,
                 new SlenderGaze(
@@ -63,9 +65,9 @@ public final class OverlayModule implements GameFeature {
                 () -> TeamHelper.slenderOf(teamService),
                 () -> TeamHelper.survivorsOf(teamService),
                 sections);
-        // The gaze's signal, shared rather than a second one: a player has one carrier, and two
-        // would draw two full-screen quads over each other. Which of the two services addresses a
-        // player follows their team, and a hand-over moves them from one to the other.
+        // The gaze's signal, shared rather than a second one: both put the glitch on the same layer,
+        // and two sinks would overwrite each other's level there. Which of the two services addresses
+        // a player follows their team, and a hand-over moves them from one to the other.
         this.pageGlitchService = new PageGlitchService(
                 pageGlitch,
                 this.gazeSignal,

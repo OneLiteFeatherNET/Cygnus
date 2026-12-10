@@ -6,6 +6,7 @@ import net.minestom.server.event.EventNode;
 import net.minestom.testing.extension.MicrotusExtension;
 import net.onelitefeather.cygnus.GameFeatures;
 import net.onelitefeather.cygnus.common.config.GameConfig;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.stamina.StaminaService;
 import net.theevilreaper.xerus.api.team.TeamService;
 import org.junit.jupiter.api.AfterEach;
@@ -30,7 +31,7 @@ class OverlayModuleTest {
     }
 
     private static OverlayModule module() {
-        return new OverlayModule(GameConfig.Glitch.DEFAULT, GameConfig.PageGlitch.DEFAULT, TeamService.of(), new StaminaService(), TickSections.NONE);
+        return new OverlayModule(GameConfig.Glitch.DEFAULT, GameConfig.PageGlitch.DEFAULT, TeamService.of(), new StaminaService(), new PostEffectService(), TickSections.NONE);
     }
 
     @Test

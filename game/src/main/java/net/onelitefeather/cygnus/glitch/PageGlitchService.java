@@ -47,8 +47,8 @@ import java.util.function.Supplier;
  *
  * <p>The level travels through a {@link GazeSink}, the same seam {@code SlenderGazeService} uses,
  * so what reaches the client is decided in one place. The sink is deliberately shared with the
- * gaze rather than a second one of its own: a player has one signal carrier, and two would draw
- * two full-screen quads over each other. Slender and survivors are disjoint, so the two services
+ * gaze rather than a second one of its own: both put the glitch on the same post effect layer, and
+ * two sinks would overwrite each other's level there. Slender and survivors are disjoint, so the two services
  * never address the same player - except across a hand-over, which is why {@link #tick()} watches
  * for the slender changing and moves the effect over.</p>
  *
