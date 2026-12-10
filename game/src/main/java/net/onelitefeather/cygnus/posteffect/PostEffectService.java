@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,7 +35,9 @@ import java.util.Map;
  * sends the result whenever it changes.</p>
  *
  * <p>{@link #burst(Player, List, int)} lays effects on top of everything for a number of ticks, for a
- * scare the game times itself. Bursts end on their own and stack: two overlapping bursts show both.</p>
+ * scare the game times itself. Bursts end on their own and stack: two overlapping bursts show both.
+ * {@link #sequence(Player, PostEffectLayer, List)} plays steps one after another on a layer, for a
+ * fade or anything else with a beginning and an end; the service counts the ticks.</p>
  *
  * <p>Three rules of the client are handled here, so no feature has to know them:</p>
  * <ul>
@@ -52,6 +55,10 @@ import java.util.Map;
  * PostEffectLayer gaze = new PostEffectLayer("gaze", 100);
  * service.set(player, gaze, List.of(Key.key("cygnus", "glitch_3")));
  * service.burst(player, List.of(Key.key("cygnus", "glitch/tear_hold_4"), Key.key("cygnus", "glitch/dropout_3")), 6);
+ * service.sequence(player, scare, List.of(
+ *         PostEffectStep.of(4, Key.key("cygnus", "glitch/wash_1")),
+ *         PostEffectStep.of(10, Key.key("cygnus", "glitch/wash_4"), Key.key("cygnus", "glitch/tear_hold_4")),
+ *         PostEffectStep.of(4, Key.key("cygnus", "glitch/wash_2"))));
  * service.clear(player, gaze);
  * }</pre>
  *
@@ -102,15 +109,77 @@ public final class PostEffectService implements GameFeature {
     public void set(Player player, PostEffectLayer layer, List<Key> effects) {
         Screen screen = this.screens.computeIfAbsent(player, Screen::new);
         synchronized (screen) {
-            if (effects.isEmpty()) {
-                screen.layers.remove(layer);
-            } else {
-                screen.layers.put(layer, List.copyOf(effects));
-            }
-            this.update(player, screen, false);
+            // Setting a layer by hand takes it over from a sequence playing on it.
+            screen.sequences.remove(layer);
+            this.putLayer(player, screen, layer, effects);
         }
     }
 
+    /**
+     * Plays a sequence of steps on one layer: each step shows its effects for its ticks, then the
+     * next one follows, and after the last step the layer is cleared.
+     *
+     * <p>A shader cannot tell when its effect was switched on, so a fade or a short scare with a
+     * beginning and an end is played this way. The service counts the ticks, so no caller has to.
+     * The sequence owns the layer while it plays: {@link #set}, {@link #clear}, {@link #clearAll} or
+     * another sequence on the same layer stop it, and so does the player leaving.</p>
+     *
+     * <p>Steps advance in server ticks, so a sequence moves in steps of 1/20 s at the finest.</p>
+     *
+     * @param player the player whose screen changes
+     * @param layer  the layer to play on
+     * @param steps  the steps in the order they play, not empty
+     */
+    public void sequence(Player player, PostEffectLayer layer, List<PostEffectStep> steps) {
+        if (steps.isEmpty()) {
+            throw new IllegalArgumentException("A sequence needs at least one step");
+        }
+        Screen screen = this.screens.computeIfAbsent(player, Screen::new);
+        Sequence sequence = new Sequence(List.copyOf(steps));
+        synchronized (screen) {
+            screen.sequences.put(layer, sequence);
+        }
+        this.playStep(player, screen, layer, sequence, 0);
+    }
+
+    /**
+     * Plays one step of a sequence and schedules the next, unless the sequence was stopped.
+     */
+    private void playStep(Player player, Screen screen, PostEffectLayer layer, Sequence sequence, int index) {
+        synchronized (screen) {
+            if (!this.isPlaying(player, screen, layer, sequence)) return;
+            if (index >= sequence.steps().size()) {
+                screen.sequences.remove(layer);
+                this.putLayer(player, screen, layer, List.of());
+                return;
+            }
+            this.putLayer(player, screen, layer, sequence.steps().get(index).effects());
+        }
+        this.scheduler.buildTask(() -> this.playStep(player, screen, layer, sequence, index + 1))
+                .delay(TaskSchedule.tick(sequence.steps().get(index).ticks()))
+                .schedule();
+    }
+
+    /**
+     * Whether a sequence still owns its layer. Must be called while holding the screen's lock.
+     */
+    private boolean isPlaying(Player player, Screen screen, PostEffectLayer layer, Sequence sequence) {
+        // Identity, not equality: the same steps played twice are two sequences.
+        return screen.sequences.get(layer) == sequence && this.screens.get(player) == screen;
+    }
+
+    /**
+     * Puts the effects on a layer and sends the result. Must be called while holding the screen's
+     * lock.
+     */
+    private void putLayer(Player player, Screen screen, PostEffectLayer layer, List<Key> effects) {
+        if (effects.isEmpty()) {
+            screen.layers.remove(layer);
+        } else {
+            screen.layers.put(layer, List.copyOf(effects));
+        }
+        this.update(player, screen, false);
+    }
 
     /**
      * Takes one layer off a player's screen.
@@ -147,7 +216,7 @@ public final class PostEffectService implements GameFeature {
     }
 
     /**
-     * Takes every layer and burst off a player's screen.
+     * Takes every layer, sequence and burst off a player's screen.
      *
      * @param player the player whose screen is cleared
      */
@@ -157,6 +226,7 @@ public final class PostEffectService implements GameFeature {
         synchronized (screen) {
             screen.layers.clear();
             screen.bursts.clear();
+            screen.sequences.clear();
             this.update(player, screen, false);
         }
     }
@@ -236,6 +306,8 @@ public final class PostEffectService implements GameFeature {
 
         private final Map<PostEffectLayer, List<Key>> layers = new LinkedHashMap<>();
         private final List<Burst> bursts = new ArrayList<>();
+        /** The sequence playing on a layer, if any. */
+        private final Map<PostEffectLayer, Sequence> sequences = new HashMap<>();
         /** The list last sent to the client, {@code null} if nothing is known to be on it. */
         private @Nullable List<Key> sent;
 
@@ -251,6 +323,23 @@ public final class PostEffectService implements GameFeature {
                 merged.addAll(burst.effects());
             }
             return List.copyOf(merged);
+        }
+    }
+
+    /**
+     * The steps of a sequence. A class rather than a record, so the same steps played twice are two
+     * sequences, and a stopped one never advances a newer one.
+     */
+    private static final class Sequence {
+
+        private final List<PostEffectStep> steps;
+
+        private Sequence(List<PostEffectStep> steps) {
+            this.steps = steps;
+        }
+
+        private List<PostEffectStep> steps() {
+            return this.steps;
         }
     }
 

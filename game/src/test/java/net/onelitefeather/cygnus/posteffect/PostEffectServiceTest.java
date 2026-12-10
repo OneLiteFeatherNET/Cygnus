@@ -207,6 +207,81 @@ class PostEffectServiceTest extends CygnusPlayerTestBase {
         assertEquals(List.of(), service.activeOf(player));
     }
 
+    @Test
+    @DisplayName("A sequence plays its steps one after another and clears the layer at the end")
+    void sequencePlaysItsSteps(Env env) {
+        PostEffectService service = new PostEffectService(env.process().scheduler());
+        Player player = env.createConnection().connect(env.createFlatInstance(), new Pos(0, 40, 0));
+
+        service.sequence(player, LOW, List.of(
+                PostEffectStep.of(5, WASH),
+                PostEffectStep.of(5, WASH, TEAR)));
+
+        assertEquals(List.of(WASH), service.activeOf(player), "the first step starts at once");
+        ticks(env, 8);
+        assertEquals(List.of(WASH, TEAR), service.activeOf(player));
+        ticks(env, 10);
+        assertEquals(List.of(), service.activeOf(player), "the layer is cleared after the last step");
+    }
+
+    @Test
+    @DisplayName("An empty step is a pause, and other layers stay while a sequence plays")
+    void sequencePausesAndLeavesOtherLayers(Env env) {
+        PostEffectService service = new PostEffectService(env.process().scheduler());
+        Player player = env.createConnection().connect(env.createFlatInstance(), new Pos(0, 40, 0));
+        service.set(player, HIGH, List.of(DREAD));
+
+        service.sequence(player, LOW, List.of(
+                PostEffectStep.of(5),
+                PostEffectStep.of(20, TEAR)));
+
+        assertEquals(List.of(DREAD), service.activeOf(player));
+        ticks(env, 8);
+        assertEquals(List.of(TEAR, DREAD), service.activeOf(player), "the sequence's layer still runs first");
+    }
+
+    @Test
+    @DisplayName("Setting the layer by hand stops the sequence playing on it")
+    void setStopsTheSequence(Env env) {
+        PostEffectService service = new PostEffectService(env.process().scheduler());
+        Player player = env.createConnection().connect(env.createFlatInstance(), new Pos(0, 40, 0));
+        service.sequence(player, LOW, List.of(
+                PostEffectStep.of(5, WASH),
+                PostEffectStep.of(5, TEAR)));
+
+        service.set(player, LOW, List.of(DREAD));
+        ticks(env, 15);
+
+        assertEquals(List.of(DREAD), service.activeOf(player),
+                "a stopped sequence must neither advance nor clear the layer it lost");
+    }
+
+    @Test
+    @DisplayName("A new sequence on the same layer replaces the running one")
+    void newSequenceReplacesTheOld(Env env) {
+        PostEffectService service = new PostEffectService(env.process().scheduler());
+        Player player = env.createConnection().connect(env.createFlatInstance(), new Pos(0, 40, 0));
+        service.sequence(player, LOW, List.of(
+                PostEffectStep.of(3, WASH),
+                PostEffectStep.of(3, TEAR)));
+
+        service.sequence(player, LOW, List.of(PostEffectStep.of(20, DROPOUT)));
+        ticks(env, 10);
+
+        assertEquals(List.of(DROPOUT), service.activeOf(player),
+                "the old sequence's timers must not touch the new one");
+    }
+
+    @Test
+    @DisplayName("A sequence needs steps, and every step at least one tick")
+    void sequenceValidatesItsSteps(Env env) {
+        PostEffectService service = new PostEffectService(env.process().scheduler());
+        Player player = env.createConnection().connect(env.createFlatInstance(), new Pos(0, 40, 0));
+
+        assertThrows(IllegalArgumentException.class, () -> service.sequence(player, LOW, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> PostEffectStep.of(0, TEAR));
+    }
+
     private static void ticks(Env env, int count) {
         for (int tick = 0; tick < count; tick++) {
             env.tick();
