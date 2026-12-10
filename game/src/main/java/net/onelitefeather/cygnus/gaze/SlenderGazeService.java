@@ -29,9 +29,9 @@ import java.util.function.Supplier;
  * nothing at all.
  * </p>
  * <p>
- * A real colour-space shift would need a post-processing shader, and on Minecraft 26.2 those
- * cannot be switched on for a single player, so this is a camera overlay like the others — the
- * colour is laid over the world rather than the world being recalculated.
+ * The level reaches the client through a {@link GazeSink}. Since Minecraft 26.3 that is a
+ * post effect switched on for the one survivor, see {@link PostEffectGazeSignal}, so the picture is
+ * recalculated rather than a veil being laid over it.
  * </p>
  *
  * @author TheMeinerLP
