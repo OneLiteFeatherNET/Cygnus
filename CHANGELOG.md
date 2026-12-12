@@ -5,6 +5,51 @@
 
 * **setup:** add support for data deletion ([#105](https://github.com/OneLiteFeatherNET/Cygnus/issues/105)) ([92670e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/92670e5258e906c5c36e515185bebd678be9ba3a))
 
+## [2.22.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.21.0...v2.22.0) (2026-12-12)
+
+
+### Features
+
+* **deps:** update dependency net.onelitefeather:aonyx-bom to v0.9.0 ([#482](https://github.com/OneLiteFeatherNET/Cygnus/issues/482)) ([e0cb855](https://github.com/OneLiteFeatherNET/Cygnus/commit/e0cb855353051177fc3a470341e5c34291bdfb15))
+* **posteffect:** add a service that owns the players' post effects ([#487](https://github.com/OneLiteFeatherNET/Cygnus/issues/487)) ([3465fd0](https://github.com/OneLiteFeatherNET/Cygnus/commit/3465fd0466f6a04f22c9251d06663de1fc25cfd0))
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.guava:guava to v33.8.0 ([#450](https://github.com/OneLiteFeatherNET/Cygnus/issues/450)) ([b1b4c33](https://github.com/OneLiteFeatherNET/Cygnus/commit/b1b4c3390138ffad8bfbd5dc122d31ea78232d16))
+* **deps:** update dependency com.lunarclient:apollo-protos to v0.2.8 ([#449](https://github.com/OneLiteFeatherNET/Cygnus/issues/449)) ([fa963df](https://github.com/OneLiteFeatherNET/Cygnus/commit/fa963dfc95e92729c100569ffd49460cb82739c4))
+* **deps:** update dependency com.lunarclient:apollo-protos to v0.2.9 ([#466](https://github.com/OneLiteFeatherNET/Cygnus/issues/466)) ([6398a5a](https://github.com/OneLiteFeatherNET/Cygnus/commit/6398a5a7c02735934b6f8ddca2c9601a68825013))
+* **deps:** update dependency io.opentelemetry:opentelemetry-api to v1.69.0 ([fa40474](https://github.com/OneLiteFeatherNET/Cygnus/commit/fa40474ab8ea9cbb1e4b82d11404c617ba4936e4))
+* **deps:** update dependency io.sentry:sentry to v8.63.0 ([#452](https://github.com/OneLiteFeatherNET/Cygnus/issues/452)) ([aef7c8e](https://github.com/OneLiteFeatherNET/Cygnus/commit/aef7c8e3f08722c06fdd31304f716ea0639ec599))
+* **deps:** update dependency io.sentry:sentry to v8.64.0 ([#458](https://github.com/OneLiteFeatherNET/Cygnus/issues/458)) ([aa3361a](https://github.com/OneLiteFeatherNET/Cygnus/commit/aa3361a57c096b22db5d7b2066e3f9af1f208772))
+* **deps:** update dependency io.sentry:sentry to v8.65.0 ([#465](https://github.com/OneLiteFeatherNET/Cygnus/issues/465)) ([2cef059](https://github.com/OneLiteFeatherNET/Cygnus/commit/2cef05906109e2e36216102c653a4935fbac35bb))
+* **deps:** update dependency io.sentry:sentry to v8.65.1 ([#470](https://github.com/OneLiteFeatherNET/Cygnus/issues/470)) ([db51a22](https://github.com/OneLiteFeatherNET/Cygnus/commit/db51a22113278965309c952e869c8a925a0829bc))
+* **deps:** update dependency io.sentry:sentry to v8.66.0 ([#473](https://github.com/OneLiteFeatherNET/Cygnus/issues/473)) ([7ffacd2](https://github.com/OneLiteFeatherNET/Cygnus/commit/7ffacd2b357511cd75a9fb6e5ef6ca24e0484541))
+* **deps:** update dependency io.sentry:sentry to v8.67.0 ([#476](https://github.com/OneLiteFeatherNET/Cygnus/issues/476)) ([7c3ae88](https://github.com/OneLiteFeatherNET/Cygnus/commit/7c3ae887f28f08c793e8b042eabcbc05a739582f))
+* **deps:** update dependency io.sentry:sentry to v8.68.0 ([#486](https://github.com/OneLiteFeatherNET/Cygnus/issues/486)) ([433ad0f](https://github.com/OneLiteFeatherNET/Cygnus/commit/433ad0fc17ecbe68be51474add29c271329c2315))
+* **deps:** update dependency net.onelitefeather:aonyx-bom to v0.8.10 ([#477](https://github.com/OneLiteFeatherNET/Cygnus/issues/477)) ([85e8985](https://github.com/OneLiteFeatherNET/Cygnus/commit/85e89853cdef08e543ce48989dea9ed829d5dee0))
+* **deps:** update dependency net.onelitefeather:aonyx-bom to v0.9.1 ([#483](https://github.com/OneLiteFeatherNET/Cygnus/issues/483)) ([bd032c7](https://github.com/OneLiteFeatherNET/Cygnus/commit/bd032c7f1a6f83f21f01d70f2f8a7d41738e98cb))
+* **deps:** update dependency net.onelitefeather:falco-bom to v3.0.2 ([#472](https://github.com/OneLiteFeatherNET/Cygnus/issues/472)) ([1a8af9e](https://github.com/OneLiteFeatherNET/Cygnus/commit/1a8af9ed19285010b67ecb5ceacdede721bcc0d8))
+* **deps:** update dependency net.onelitefeather:falco-bom to v3.0.3 ([#478](https://github.com/OneLiteFeatherNET/Cygnus/issues/478)) ([0bad360](https://github.com/OneLiteFeatherNET/Cygnus/commit/0bad36062adddca31aec4de693ccc47c3e5cb2d7))
+* **deps:** update dependency net.onelitefeather:falco-bom to v3.0.4 ([#490](https://github.com/OneLiteFeatherNET/Cygnus/issues/490)) ([394cbf5](https://github.com/OneLiteFeatherNET/Cygnus/commit/394cbf5907efefe85d995b1cb9e8df140ab85165))
+* **deps:** update dependency net.onelitefeather:pica to v0.1.7 ([#474](https://github.com/OneLiteFeatherNET/Cygnus/issues/474)) ([9b16e7f](https://github.com/OneLiteFeatherNET/Cygnus/commit/9b16e7f73c9b6b8775a1c42325b97cf3b83f7f55))
+* **deps:** update dependency net.onelitefeather:pica to v0.1.8 ([#479](https://github.com/OneLiteFeatherNET/Cygnus/issues/479)) ([b9a7117](https://github.com/OneLiteFeatherNET/Cygnus/commit/b9a71177eb4ed6818e948b6ea570d4e1c64169e4))
+* **deps:** update dependency net.onelitefeather:pica to v0.2.0 ([#481](https://github.com/OneLiteFeatherNET/Cygnus/issues/481)) ([7903b07](https://github.com/OneLiteFeatherNET/Cygnus/commit/7903b07ba63436b9d4dd62f1fd9a602aee89832c))
+* **deps:** update dependency net.onelitefeather:pica to v0.2.1 ([#484](https://github.com/OneLiteFeatherNET/Cygnus/issues/484)) ([f043b6e](https://github.com/OneLiteFeatherNET/Cygnus/commit/f043b6e61e8ae48a0bb55175e8d867b2451a7642))
+* **deps:** update dependency net.onelitefeather:pica to v0.2.2 ([#485](https://github.com/OneLiteFeatherNET/Cygnus/issues/485)) ([2ca3bdb](https://github.com/OneLiteFeatherNET/Cygnus/commit/2ca3bdb6a708b25b73c57c40c82da085082501b2))
+* **deps:** update dependency org.hibernate.orm:hibernate-core to v7.4.15.final ([#454](https://github.com/OneLiteFeatherNET/Cygnus/issues/454)) ([00d85e0](https://github.com/OneLiteFeatherNET/Cygnus/commit/00d85e0c3dd0b6ec63b9bdb27681525955b6ceaa))
+* **deps:** update dependency org.hibernate.orm:hibernate-core to v7.4.16.final ([#463](https://github.com/OneLiteFeatherNET/Cygnus/issues/463)) ([a75d20e](https://github.com/OneLiteFeatherNET/Cygnus/commit/a75d20ece3da22dbf100b34c58544b6fae232a33))
+* **deps:** update dependency org.hibernate.orm:hibernate-core to v7.4.17.final ([#467](https://github.com/OneLiteFeatherNET/Cygnus/issues/467)) ([cf8bf0a](https://github.com/OneLiteFeatherNET/Cygnus/commit/cf8bf0a3e3e456a04fe1927a66b6a1eb47b60025))
+* **deps:** update dependency org.hibernate.orm:hibernate-core to v7.4.18.final ([#480](https://github.com/OneLiteFeatherNET/Cygnus/issues/480)) ([95ee5e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/95ee5e5a32a778df84abf256e8973e26416e6de0))
+* **deps:** update dependency org.postgresql:postgresql to v42.7.15 ([#471](https://github.com/OneLiteFeatherNET/Cygnus/issues/471)) ([4a428ef](https://github.com/OneLiteFeatherNET/Cygnus/commit/4a428ef4c594e38cfdc78fbe7d6afeeb0be39c2e))
+* **deps:** update flyway to v13.12.0 ([#447](https://github.com/OneLiteFeatherNET/Cygnus/issues/447)) ([12d3428](https://github.com/OneLiteFeatherNET/Cygnus/commit/12d3428b7dc4886977d4d11a5e26e08a35bd6508))
+* **deps:** update flyway to v13.12.1 ([#451](https://github.com/OneLiteFeatherNET/Cygnus/issues/451)) ([b062101](https://github.com/OneLiteFeatherNET/Cygnus/commit/b06210176dbe4afefbd2710753db59631f6a8332))
+* **deps:** update flyway to v13.12.2 ([#459](https://github.com/OneLiteFeatherNET/Cygnus/issues/459)) ([0e5f807](https://github.com/OneLiteFeatherNET/Cygnus/commit/0e5f8076c058ee46dad423d9562e001590c6b163))
+* **deps:** update flyway to v13.13.0 ([#468](https://github.com/OneLiteFeatherNET/Cygnus/issues/468)) ([e84faa5](https://github.com/OneLiteFeatherNET/Cygnus/commit/e84faa5fe6ef9f2da8d25b69ea8fc81a8c51e290))
+* **deps:** update flyway to v13.14.0 ([#488](https://github.com/OneLiteFeatherNET/Cygnus/issues/488)) ([bb7f973](https://github.com/OneLiteFeatherNET/Cygnus/commit/bb7f97398ef87092f5c4365ce87a3326bbbc5aa1))
+* **deps:** update opentelemetry to v1.68.0 ([#456](https://github.com/OneLiteFeatherNET/Cygnus/issues/456)) ([bd9cf29](https://github.com/OneLiteFeatherNET/Cygnus/commit/bd9cf2985a667a85cbd3df1ccdb6bae0ef3b898e))
+* **deps:** update opentelemetry to v1.69.0 ([#491](https://github.com/OneLiteFeatherNET/Cygnus/issues/491)) ([fa40474](https://github.com/OneLiteFeatherNET/Cygnus/commit/fa40474ab8ea9cbb1e4b82d11404c617ba4936e4))
+
 ## [2.21.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.20.0...v2.21.0) (2026-10-29)
 
 
