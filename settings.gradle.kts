@@ -72,7 +72,7 @@ dependencyResolutionManagement {
             version("hikari", "7.1.0")
             version("flyway", "13.15.0")
             version("postgresql", "42.7.15")
-            version("h2", "2.5.252")
+            version("h2", "2.6.260")
 
             library("aonyx.bom", "net.onelitefeather", "aonyx-bom").versionRef("aonyx")
             library("slf4j.api", "org.slf4j", "slf4j-api").versionRef("slf4j")
