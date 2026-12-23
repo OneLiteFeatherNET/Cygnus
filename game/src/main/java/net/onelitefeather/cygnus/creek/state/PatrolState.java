@@ -37,19 +37,14 @@ public final class PatrolState implements CreekState {
     /** How often it may get stuck in the same place before it turns up somewhere else. */
     static final int MAX_STUCK = 3;
 
-    /** How close together two places count as the same one to be stuck in, in blocks. */
-    static final double SAME_PLACE = 2.0D;
-
     private final Stare stare = new Stare();
+    private final StuckCheck stuckCheck = new StuckCheck(PROGRESS);
     private @Nullable RouteStep goal;
     private boolean watched;
     private long pausedUntil;
     private long restingUntil;
-    private Pos progressAt = Pos.ZERO;
-    private long progressSince;
-    private Pos stuckAt = Pos.ZERO;
-    private int stuckCount;
     private Set<UUID> shownTo = Set.of();
+
     /**
      * Tells who the creek is staring at right now.
      *
@@ -74,7 +69,7 @@ public final class PatrolState implements CreekState {
         body.setAggressive(false);
         body.setFrozen(false);
         this.showToSurvivors(ctx);
-        this.markProgress(ctx.now(), body.position());
+        this.stuckCheck.restart(ctx);
     }
 
     @Override
@@ -83,7 +78,7 @@ public final class PatrolState implements CreekState {
         Pos here = body.position();
         this.showToSurvivors(ctx);
 
-        if (this.isStaring(ctx, here) || this.isLookingBack(ctx)) return this;
+        if (this.isStaring(ctx) || this.isLookingBack(ctx)) return this;
 
         RouteStep reached = this.takeReached(here);
         if (reached != null) {
@@ -99,8 +94,8 @@ public final class PatrolState implements CreekState {
             return this;
         }
 
-        if (this.goal != null && this.isStuck(ctx, here)) {
-            boolean forGood = this.countStuck(here) >= MAX_STUCK;
+        if (this.goal != null && this.stuckCheck.isStuck(ctx, ctx.config().stuckMillis())) {
+            boolean forGood = this.stuckCheck.countAt(here) >= MAX_STUCK;
             if (forGood && !this.watched) return new VanishState(ctx.now());
             // The route may offer the same point again, and without stopping first the body would
             // stick to the way that just failed.
@@ -116,11 +111,11 @@ public final class PatrolState implements CreekState {
      *
      * @return {@code true} while it stares at someone
      */
-    private boolean isStaring(CreekContext ctx, Pos here) {
+    private boolean isStaring(CreekContext ctx) {
         Stare.Step step = this.stare.tick(ctx);
         if (step == Stare.Step.NONE) return false;
         // Standing still on purpose is not being stuck.
-        this.markProgress(ctx.now(), here);
+        this.stuckCheck.restart(ctx);
         if (step == Stare.Step.STARING) return true;
         // They are most likely still looking at it. Walk on rather than stop again to look back.
         this.watched = true;
@@ -161,7 +156,7 @@ public final class PatrolState implements CreekState {
     private void walk(CreekContext ctx, Pos here) {
         if (this.goal == null) {
             this.goal = ctx.route().next(here, _ -> true, ctx.random()).orElse(null);
-            this.markProgress(ctx.now(), here);
+            this.stuckCheck.restart(ctx);
         }
         RouteStep next = this.goal;
         if (next == null) {
@@ -187,7 +182,7 @@ public final class PatrolState implements CreekState {
         ctx.body().lookAt(watcher.eyes());
         // Keep heading for the same point. Dropping it made the route hand out the next one, so the
         // creek skipped points or turned around. Standing still on purpose is not being stuck.
-        this.markProgress(ctx.now(), ctx.body().position());
+        this.stuckCheck.restart(ctx);
         return true;
     }
 
@@ -203,25 +198,6 @@ public final class PatrolState implements CreekState {
             rest = Math.max(rest, config.wander().stopMinMillis() + ctx.random().nextInt(spread + 1));
         }
         return rest;
-    }
-
-    /**
-     * Tells whether the creek has hardly moved for too long.
-     */
-    private boolean isStuck(CreekContext ctx, Pos here) {
-        if (here.distance(this.progressAt) >= PROGRESS) this.markProgress(ctx.now(), here);
-        return ctx.now() - this.progressSince >= ctx.config().stuckMillis();
-    }
-
-    /**
-     * Counts how often the creek got stuck in this place, starting over in a new one.
-     */
-    private int countStuck(Pos here) {
-        if (here.distance(this.stuckAt) > SAME_PLACE) {
-            this.stuckAt = here;
-            this.stuckCount = 0;
-        }
-        return ++this.stuckCount;
     }
 
     /**
@@ -241,10 +217,5 @@ public final class PatrolState implements CreekState {
             if (!this.shownTo.contains(view.id())) return false;
         }
         return true;
-    }
-
-    private void markProgress(long now, Pos here) {
-        this.progressAt = here;
-        this.progressSince = now;
     }
 }

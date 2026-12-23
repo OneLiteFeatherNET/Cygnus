@@ -1,6 +1,5 @@
 package net.onelitefeather.cygnus.creek.state;
 
-import net.minestom.server.coordinate.Pos;
 import net.onelitefeather.cygnus.common.config.CreekConfig;
 import net.onelitefeather.cygnus.creek.body.CreekBody;
 import net.onelitefeather.cygnus.creek.dread.HuntEnd;
@@ -40,8 +39,7 @@ public final class HuntState implements CreekState {
 
     private final UUID target;
     private final long endsAt;
-    private Pos progressAt = Pos.ZERO;
-    private long progressSince;
+    private final StuckCheck stuckCheck = new StuckCheck(PROGRESS);
     private @Nullable HuntEnd end;
 
     /**
@@ -100,7 +98,7 @@ public final class HuntState implements CreekState {
         body.showTo(Set.of(this.target));
         body.setAggressive(true);
         body.setFrozen(false);
-        this.markProgress(ctx.now(), body.position());
+        this.stuckCheck.restart(ctx);
     }
 
     @Override
@@ -115,32 +113,28 @@ public final class HuntState implements CreekState {
         CreekBody body = ctx.body();
 
         if (view.seesCreek()) {
+            this.stuckCheck.restart(ctx);
             double creep = ctx.tuning().watchedHuntSpeed();
             if (creep > 0.0D) {
                 // The hunter keeps creeping on. It still only catches once the survivor looks away.
                 body.setFrozen(false);
                 body.lookAt(view.eyes());
                 body.moveTo(view.position(), creep);
-                this.markProgress(ctx.now(), body.position());
                 return this;
             }
             body.setFrozen(true);
             body.stop();
-            this.markProgress(ctx.now(), body.position());
             return this;
         }
         body.setFrozen(false);
 
-        Pos here = body.position();
-        if (here.distance(view.position()) <= config.hunt().catchDistance() && view.inSight()) {
+        if (body.position().distance(view.position()) <= config.hunt().catchDistance() && view.inSight()) {
             ctx.actions().caught(this.target);
             return this.over(ctx, HuntEnd.CAUGHT);
         }
 
         // Measured by his own way, not by the distance to the survivor: outrunning him is not him being stuck.
-        if (here.distance(this.progressAt) >= PROGRESS) {
-            this.markProgress(ctx.now(), here);
-        } else if (ctx.now() - this.progressSince >= ctx.tuning().stuckMillis()) {
+        if (this.stuckCheck.isStuck(ctx, ctx.tuning().stuckMillis())) {
             this.shortcut(ctx, view);
             return this;
         }
@@ -167,11 +161,6 @@ public final class HuntState implements CreekState {
                 .beside(view.position(), NEAR_MIN, NEAR_MAX, ctx.config().stalk().minAngle(), 180.0D,
                         List.of(view.eyes()), NEAR_MIN, ctx.random())
                 .ifPresent(ctx.body()::teleport);
-        this.markProgress(ctx.now(), ctx.body().position());
-    }
-
-    private void markProgress(long now, Pos here) {
-        this.progressAt = here;
-        this.progressSince = now;
+        this.stuckCheck.restart(ctx);
     }
 }
