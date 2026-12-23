@@ -21,7 +21,8 @@ import java.util.function.Function;
  * gets the role at once, and the pass is spent in the background with a conditional update. When that spend fails
  * (the balance was taken away in the meantime, or the database failed), the holder keeps the role for the round and
  * the failure is reported through {@link DebitFailureListener}. A reservation ends when its holder cancels, leaves
- * or is offline at the round start.
+ * or is offline at the round start. The lobby hears of a reservation only once per round, however often it is
+ * cancelled and made again.
  * </p>
  * <p>
  * Every field is read and written on the tick thread, except what the repository completes on its own executor,
@@ -57,6 +58,8 @@ public final class SlenderPassService {
     private final PassFeedback feedback;
     private final DebitFailureListener debitFailures;
     private @Nullable UUID holder;
+    /** Whether the lobby already heard of a pass for the next round. */
+    private boolean announced;
 
     /**
      * Creates the service.
@@ -215,6 +218,7 @@ public final class SlenderPassService {
     public @Nullable Player claimRound(@Nullable UUID roundId) {
         UUID claimed = this.holder;
         this.holder = null;
+        this.announced = false;
         if (claimed == null) {
             return null;
         }
@@ -287,7 +291,10 @@ public final class SlenderPassService {
         }
         this.holder = uuid;
         this.feedback.tell(uuid, Messages.PASS_RESERVED);
-        this.feedback.tellLobby(Messages.PASS_REDEEMED, uuid);
+        if (!this.announced) {
+            this.announced = true;
+            this.feedback.tellLobby(Messages.PASS_REDEEMED, uuid);
+        }
         this.feedback.showBalance(uuid, balance);
     }
 
