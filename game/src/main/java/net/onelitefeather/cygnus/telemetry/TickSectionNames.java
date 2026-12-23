@@ -26,6 +26,8 @@ public final class TickSectionNames {
     public static final String TUNNEL_VISION = "tunnel-vision";
     /** The page glitch overlay. */
     public static final String PAGE_GLITCH = "page-glitch";
+    /** The survivors' flashlights. */
+    public static final String FLASHLIGHT = "flashlight";
     /** The fading of blood splatters. */
     public static final String BLOOD_SPLATTER = "blood-splatter";
     /** The hint that tells survivors a page is close. */
@@ -54,7 +56,7 @@ public final class TickSectionNames {
     public static final String LOBBY_TIME = "lobby-time";
 
     /** Every name, for tests and documentation to check against. */
-    public static final List<String> ALL = List.of(CREEK, LOCATOR_REVEAL, SLENDER_GAZE, TUNNEL_VISION, PAGE_GLITCH,
+    public static final List<String> ALL = List.of(CREEK, LOCATOR_REVEAL, SLENDER_GAZE, TUNNEL_VISION, PAGE_GLITCH, FLASHLIGHT,
             BLOOD_SPLATTER, PAGE_PROXIMITY, PAGE_REVEAL, AMBIENT, ADRENALINE, REGENERATION, SLENDER_TAKEOVER, STAMINA, SLENDER_BAR,
             JUMP_SCARE, LURE, LOBBY_WAITING, LOBBY_TIME);
 

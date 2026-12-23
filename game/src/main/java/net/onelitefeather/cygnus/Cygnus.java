@@ -19,6 +19,8 @@ import net.onelitefeather.cygnus.map.event.GameMapLoadEvent;
 import net.onelitefeather.cygnus.map.event.GameMapLoadedEvent;
 import net.onelitefeather.cygnus.map.event.GamePrepareEvent;
 import net.onelitefeather.cygnus.overlay.OverlayModule;
+import net.onelitefeather.cygnus.flashlight.FlashlightEffects;
+import net.onelitefeather.cygnus.flashlight.FlashlightService;
 import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.spectator.LateJoinSlots;
 import net.onelitefeather.cygnus.spectator.SpectatorService;
@@ -28,6 +30,7 @@ import net.onelitefeather.cygnus.lure.LureModule;
 import net.onelitefeather.cygnus.creek.dread.DreadSource;
 import net.onelitefeather.cygnus.team.TeamCreator;
 import net.onelitefeather.cygnus.team.TeamHelper;
+import net.onelitefeather.cygnus.visibility.VisibilityRules;
 import net.onelitefeather.cygnus.view.event.ViewUpdateEvent;
 import net.theevilreaper.aves.util.functional.VoidConsumer;
 import net.theevilreaper.xerus.api.phase.LinearPhaseSeries;
@@ -385,7 +388,16 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                                 tickSections),
                         postEffects,
                         new OverlayModule(this.gameConfig.glitch(), this.gameConfig.pageGlitch(), this.teamService,
-                                this.staminaService, postEffects, tickSections)
+                                this.staminaService, postEffects, tickSections),
+                        new FlashlightService(postEffects,
+                                new FlashlightEffects(this.gameConfig.sanity().floorCap(),
+                                        this.gameConfig.glitch().range(), this.gameConfig.glitch().closeRange()),
+                                sanityService,
+                                System::currentTimeMillis,
+                                slender,
+                                survivors,
+                                VisibilityRules::isHidden,
+                                tickSections)
                 )).toList();
             }
             this.wakeUpTransition = new WakeUpTransition();
