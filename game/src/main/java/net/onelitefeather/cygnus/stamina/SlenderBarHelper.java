@@ -14,7 +14,6 @@ import net.onelitefeather.cygnus.player.CygnusPlayer;
 import net.onelitefeather.cygnus.team.TeamHelper;
 import net.onelitefeather.cygnus.vitality.Vitality;
 
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -159,10 +158,7 @@ public interface SlenderBarHelper {
      * @param sound    the sound to play
      */
     private static void playToSurvivors(Instance instance, Pos center, UUID uuid, Sound sound) {
-        Collection<Entity> nearbyEntities = instance.getNearbyEntities(center, SOUND_RANGE);
-        if (nearbyEntities.isEmpty()) return;
-
-        for (Entity nearbyEntity : nearbyEntities) {
+        for (Entity nearbyEntity : instance.getNearbyEntities(center, SOUND_RANGE)) {
             if (!(nearbyEntity instanceof Player target)) continue;
             if (uuid.equals(target.getUuid())) continue;
             // The teleport sound fires exactly when the slender turns invisible, so it would tell a
