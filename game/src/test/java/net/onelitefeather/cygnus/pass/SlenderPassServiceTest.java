@@ -189,6 +189,38 @@ class SlenderPassServiceTest {
     }
 
     @Test
+    void reservingAgainAfterACancelIsNotAnnouncedAgain(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        repository.give(bob.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        service.cancel(alice);
+        service.reserve(alice);
+        service.cancel(alice);
+
+        service.reserve(bob);
+
+        assertEquals(Optional.of(bob.getUuid()), service.reservedBy());
+        assertEquals(1, feedback.lobbyMessages().size(), "the lobby hears of a pass only once per round");
+    }
+
+    @Test
+    void nextRoundIsAnnouncedAgain(@NotNull Env env) {
+        Player alice = join(env, instance(env));
+        repository.give(alice.getUuid(), 2).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        service.claimRound(ROUND);
+
+        service.reserve(alice);
+
+        assertEquals(2, feedback.lobbyMessages().size());
+    }
+
+    @Test
     void disconnectReleasesTheReservation(@NotNull Env env) {
         Player alice = join(env, instance(env));
         repository.give(alice.getUuid(), 1).join();
