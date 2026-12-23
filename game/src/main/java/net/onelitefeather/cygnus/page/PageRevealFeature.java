@@ -13,7 +13,6 @@ import net.minestom.server.event.EventNode;
 import net.minestom.server.event.player.PlayerDeathEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
-import net.minestom.server.network.packet.server.play.SetCooldownPacket;
 import net.minestom.server.sound.SoundEvent;
 import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
@@ -27,6 +26,7 @@ import net.onelitefeather.cygnus.stamina.FoodBar;
 import net.onelitefeather.cygnus.team.TeamHelper;
 import net.onelitefeather.cygnus.telemetry.TickSectionNames;
 import net.onelitefeather.cygnus.telemetry.TickSections;
+import net.onelitefeather.cygnus.utils.ItemCooldowns;
 import net.onelitefeather.cygnus.utils.Items;
 import org.jetbrains.annotations.Nullable;
 
@@ -83,16 +83,12 @@ public final class PageRevealFeature implements GameFeature {
     /** How often the shown pages are checked, in ticks. */
     static final int RESEND_TICKS = 5;
 
-    /** The client files the cooldown under the item's key, it has no cooldown component. */
-    static final String COOLDOWN_GROUP = Items.PAGE_REVEAL_MATERIAL.key().asString();
-
     static final Component NOTHING_FOUND = Component.text("No pages nearby", NamedTextColor.GRAY, TextDecoration.ITALIC);
 
     static final Component SPRINTING = Component.text("Stop sprinting first", NamedTextColor.GRAY, TextDecoration.ITALIC);
 
     private static final Sound DENIED = Sound.sound(SoundEvent.BLOCK_NOTE_BLOCK_BASS, Sound.Source.MASTER, 0.6F, 0.5F);
     private static final Sound REVEALED = Sound.sound(SoundEvent.BLOCK_AMETHYST_BLOCK_CHIME, Sound.Source.MASTER, 1.0F, 1.2F);
-    private static final double TICK_MILLIS = 50.0D;
     private static final int TICKS_PER_SECOND = 20;
 
     private final EventNode<Event> node = EventNode.all("page-reveal");
@@ -225,7 +221,7 @@ public final class PageRevealFeature implements GameFeature {
 
         long cooldown = COOLDOWN_SECONDS * 1000L;
         this.readyAt.put(survivor.getUuid(), now + cooldown);
-        survivor.sendPacket(new SetCooldownPacket(COOLDOWN_GROUP, (int) Math.ceil(cooldown / TICK_MILLIS)));
+        survivor.sendPacket(ItemCooldowns.ofMillis(Items.PAGE_REVEAL_MATERIAL, cooldown));
     }
 
     /**
