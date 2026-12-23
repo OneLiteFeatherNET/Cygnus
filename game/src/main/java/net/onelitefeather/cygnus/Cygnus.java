@@ -165,6 +165,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -233,6 +234,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
         try {
             Path path = ServiceBootstrap.resolveWorkingDirectory();
             this.teamService = TeamService.of();
+            Supplier<Set<Player>> survivors = () -> TeamHelper.survivorsOf(this.teamService);
             this.linearPhaseSeries = new TracedPhaseSeries<>("game", this.roundTracer);
             this.jumpscareManager = new JumpScareManager(tickSections);
             try (TraceStep ignored = startup.child("cygnus.startup.config")) {
@@ -287,7 +289,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
             }
             // A moving page keeps away from the survivors, so it is not handed to one for free.
             this.pageProvider = new PageProvider(
-                    () -> TeamHelper.survivorsOf(this.teamService).stream().map(Player::getPosition).toList(),
+                    () -> survivors.get().stream().map(Player::getPosition).toList(),
                     this.mapProvider.pageSettings());
             // Falco keeps its region files open, so the loaders have to be released on shutdown
             MinecraftServer.getSchedulerManager().buildShutdownTask(this.mapProvider::close);
@@ -315,7 +317,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                     this.pageProvider::foundShare,
                     this.gameConfig.round().gameTime() * 1000L,
                     System::currentTimeMillis,
-                    () -> TeamHelper.survivorsOf(this.teamService),
+                    survivors,
                     this.actionTracer.sanityObserver(Cygnus::survivorActor));
             this.staminaService.useDread(sanityService);
             // Shared by the creek and the lure: whom the lure scared, the creek leaves alone for a while.
@@ -358,25 +360,25 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                                 creekRespite, sanityService, tickSections),
                         new PossessionFeature(this.gameConfig.possession(), this.gameConfig.creek().enabled(),
                                 creekModule.possessionTarget(),
-                                () -> TeamHelper.survivorsOf(this.teamService),
+                                survivors,
                                 () -> TeamHelper.slenderOf(this.teamService),
                                 System::currentTimeMillis),
                         sanityService,
                         new AdrenalineService(
                                 this.gameConfig.adrenaline(),
-                                () -> TeamHelper.survivorsOf(this.teamService),
+                                survivors,
                                 this.staminaService::getFoodBar,
                                 System::currentTimeMillis,
                                 tickSections),
                         new RegenerationService(this.gameConfig.regeneration(),
                                 sanityService,
-                                () -> TeamHelper.survivorsOf(this.teamService),
+                                survivors,
                                 tickSections),
                         new FootprintFeature(this.gameConfig.footprint(),
                                 () -> TeamHelper.slenderOf(this.teamService),
                                 System::currentTimeMillis),
                         new PageRevealFeature(this.pageProvider::interactablePages,
-                                () -> TeamHelper.survivorsOf(this.teamService),
+                                survivors,
                                 this.staminaService::getFoodBar,
                                 System::currentTimeMillis,
                                 tickSections),
