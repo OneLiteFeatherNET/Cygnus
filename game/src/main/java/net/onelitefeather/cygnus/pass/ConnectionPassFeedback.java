@@ -43,6 +43,11 @@ public final class ConnectionPassFeedback implements PassFeedback {
     }
 
     @Override
+    public void hideItems() {
+        this.connections.getOnlinePlayers().forEach(Items::removePassItem);
+    }
+
+    @Override
     public void showBalance(UUID player, int balance) {
         Player online = this.connections.getOnlinePlayerByUuid(player);
         if (online != null) {
