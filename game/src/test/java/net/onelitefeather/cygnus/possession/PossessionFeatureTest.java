@@ -169,8 +169,9 @@ class PossessionFeatureTest extends CygnusPlayerTestBase {
         feature.sneaked(slender);
 
         List<SetCooldownPacket> sent = cooldowns.collect();
-        for (String group : PossessionFeature.LOCKED_GROUPS) {
-            assertTrue(sent.contains(new SetCooldownPacket(group, PossessionFeature.LOCK_OFFSET_TICKS)), group);
+        for (Material material : PossessionFeature.LOCKED_ITEMS) {
+            assertTrue(sent.contains(new SetCooldownPacket(material.key().asString(), PossessionFeature.LOCK_OFFSET_TICKS)),
+                    material::name);
         }
         assertEquals(List.of(slender), ended);
         feature.stop();
