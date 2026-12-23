@@ -135,7 +135,7 @@ public interface SlenderBarHelper {
      * @param uuid     the uuid of the player who caused the sound
      */
     default void playSpawnSound(Instance instance, Pos center, UUID uuid) {
-        playToSound(instance, center, uuid, true);
+        playToSurvivors(instance, center, uuid, SPAWN);
     }
 
     /**
@@ -146,7 +146,7 @@ public interface SlenderBarHelper {
      * @param uuid     the uuid of the player who caused the sound
      */
     default void playTeleportSound(Instance instance, Pos center, UUID uuid) {
-        playToSound(instance, center, uuid, false);
+        playToSurvivors(instance, center, uuid, TELEPORT);
     }
 
     /**
@@ -156,9 +156,9 @@ public interface SlenderBarHelper {
      * @param instance the instance where the entities are located
      * @param center   the center position where the sound should be played
      * @param uuid     the uuid of the player who caused the sound
-     * @param spawn    if the sound should be a spawn sound
+     * @param sound    the sound to play
      */
-    private void playToSound(Instance instance, Pos center, UUID uuid, boolean spawn) {
+    private static void playToSurvivors(Instance instance, Pos center, UUID uuid, Sound sound) {
         Collection<Entity> nearbyEntities = instance.getNearbyEntities(center, SOUND_RANGE);
         if (nearbyEntities.isEmpty()) return;
 
@@ -168,7 +168,7 @@ public interface SlenderBarHelper {
             // The teleport sound fires exactly when the slender turns invisible, so it would tell a
             // spectator both the position and the state of the slender. Only survivors may hear it.
             if (!TeamHelper.isSurvivorTeam(target)) continue;
-            target.playSound(spawn ? SPAWN : TELEPORT, center);
+            target.playSound(sound, center);
         }
     }
 }
