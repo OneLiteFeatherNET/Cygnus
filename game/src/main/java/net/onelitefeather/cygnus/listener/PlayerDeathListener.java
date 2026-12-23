@@ -82,7 +82,6 @@ public final class PlayerDeathListener implements Consumer<PlayerDeathEvent> {
         EventDispatcher.call(new SpectatorAddEvent(player));
         this.inventoryUpdater.apply();
         Phase currentPhase = this.phaseSupplier.get();
-        //TODO: Should be tested
         if (!(currentPhase instanceof GamePhase gamePhase) || !survivorTeam.isEmpty()) return;
         // Nobody is the slender while a survivor's takeover counts down; SlenderTakeover ends the
         // round itself once it finds nobody left to choose.
