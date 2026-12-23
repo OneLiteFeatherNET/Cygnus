@@ -80,7 +80,9 @@ public final class AtmospherePreviewService {
         // Overwriting keeps the slot's id, so other builders' registry data stays valid.
         RegistryKey<DimensionType> dimension = DimensionFactory.create(
                 Key.key("cygnus", "preview/%s".formatted(player.getUuid().toString().replace("-", ""))),
-                atmosphere
+                atmosphere,
+                // The preview shows the map as it plays, so with the full horror light
+                DimensionFactory.FULL_HORROR_LIGHT
         );
 
         FalcoAnvilLoader loader = new FalcoAnvilLoader(worldRoot, DimensionType.OVERWORLD.key());
