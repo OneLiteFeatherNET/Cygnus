@@ -5,6 +5,7 @@ import net.kyori.adventure.text.TextComponent;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
+import net.minestom.server.item.Material;
 import net.minestom.server.potion.PotionEffect;
 import net.minestom.server.network.packet.server.ServerPacket;
 import net.minestom.server.network.packet.server.play.ActionBarPacket;
@@ -319,7 +320,7 @@ class SlenderBarIntegrationTest extends CygnusPlayerTestBase {
         Collector<SetCooldownPacket> early = connection.trackIncoming(SetCooldownPacket.class);
         slenderBar.changeStatus();
         early.assertSingle(packet -> {
-            assertEquals(SlenderBar.COOLDOWN_GROUP, packet.cooldownGroup());
+            assertEquals(Material.ENDER_EYE.key().asString(), packet.cooldownGroup());
             assertEquals(100, packet.cooldownTicks());
         });
 

@@ -141,7 +141,7 @@ class FootprintFeatureTest extends CygnusPlayerTestBase {
 
         EventDispatcher.call(new GameStartEvent());
 
-        assertTrue(packets.collect().stream().anyMatch(packet -> packet.cooldownGroup().equals(TrackingScan.COOLDOWN_GROUP)
+        assertTrue(packets.collect().stream().anyMatch(packet -> packet.cooldownGroup().equals(Items.TRACKING_MATERIAL.key().asString())
                 && packet.cooldownTicks() == 60 * 20));
         env.process().eventHandler().removeChild(feature.node());
         env.destroyInstance(instance, true);
@@ -210,7 +210,7 @@ class FootprintFeatureTest extends CygnusPlayerTestBase {
 
         EventDispatcher.call(new PossessionEndEvent(slender));
 
-        assertTrue(packets.collect().stream().anyMatch(packet -> packet.cooldownGroup().equals(TrackingScan.COOLDOWN_GROUP)
+        assertTrue(packets.collect().stream().anyMatch(packet -> packet.cooldownGroup().equals(Items.TRACKING_MATERIAL.key().asString())
                 && packet.cooldownTicks() == 30 * 20));
         env.process().eventHandler().removeChild(feature.node());
         env.destroyInstance(instance, true);

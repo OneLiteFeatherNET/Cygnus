@@ -12,6 +12,7 @@ import net.onelitefeather.cygnus.CygnusPlayerTestBase;
 import net.onelitefeather.cygnus.common.Tags;
 import net.onelitefeather.cygnus.common.config.FootprintConfig;
 import net.onelitefeather.cygnus.common.config.GameConfig;
+import net.onelitefeather.cygnus.utils.Items;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -90,7 +91,7 @@ class TrackingScanTest extends CygnusPlayerTestBase {
 
         assertTrue(this.scan.use(slender));
         assertTrue(packets.collect().stream().anyMatch(packet -> packet instanceof SetCooldownPacket cooldown
-                && cooldown.cooldownGroup().equals(TrackingScan.COOLDOWN_GROUP)
+                && cooldown.cooldownGroup().equals(Items.TRACKING_MATERIAL.key().asString())
                 && cooldown.cooldownTicks() == 120 * 20));
 
         this.clock.set(129_999L);

@@ -8,6 +8,7 @@ import net.minestom.testing.Collector;
 import net.minestom.testing.Env;
 import net.minestom.testing.TestConnection;
 import net.onelitefeather.cygnus.CygnusPlayerTestBase;
+import net.onelitefeather.cygnus.utils.Items;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,7 @@ class PossessionCooldownTest extends CygnusPlayerTestBase {
         assertFalse(this.cooldown.isReady(slender));
         List<SetCooldownPacket> sent = packets.collect();
         assertEquals(1, sent.size());
-        assertEquals(PossessionCooldown.COOLDOWN_GROUP, sent.getFirst().cooldownGroup());
+        assertEquals(Items.POSSESSION_MATERIAL.key().asString(), sent.getFirst().cooldownGroup());
         assertEquals(60 * 20, sent.getFirst().cooldownTicks());
         this.clock.set(59_999L);
         assertFalse(this.cooldown.isReady(slender));
