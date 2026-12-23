@@ -22,6 +22,9 @@ class HuntStateTest {
     /** At the origin, looking towards negative Z - away from where he comes from. */
     private static final Pos TARGET_POS = new Pos(0, 40, 0, 180, 0);
 
+    /** How far he gets in one step of 100 milliseconds. */
+    private static final double STEP = Contexts.CONFIG.hunt().speed() * 2.0D;
+
     private static SurvivorView target(boolean sees) {
         return new SurvivorView(TARGET, TARGET_POS, 0.7D, sees);
     }
@@ -146,6 +149,63 @@ class HuntStateTest {
         assertEquals(1, body.teleports.size());
         double distance = body.position.distance(TARGET_POS);
         assertTrue(distance >= HuntState.NEAR_MIN - 1.0E-6 && distance <= HuntState.NEAR_MAX + 1.0E-6, "distance was " + distance);
+    }
+
+    /** Runs one unseen step with the target at the given distance, then walks him towards it. */
+    private static void chase(HuntState state, RecordingBody body, long now, double targetZ, boolean sees) {
+        SurvivorView view = new SurvivorView(TARGET, new Pos(0, 40, targetZ, 0, 0), 0.7D, sees);
+        state.tick(Contexts.context(now, body, Contexts.route(), new ArrayList<>(), view));
+        if (!sees) body.position = body.position.add(0, 0, STEP);
+    }
+
+    @Test
+    @DisplayName("A target that outruns him does not make him take a shortcut")
+    void noShortcutWhileOutrun() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        HuntState state = new HuntState(TARGET, 30_000L);
+        state.enter(at(0L, body, new ArrayList<>(), false));
+
+        double targetZ = 12.0D;
+        for (long now = 0L; now < 10_000L; now += 100L) {
+            chase(state, body, now, targetZ, false);
+            targetZ += STEP * 1.12D;
+        }
+
+        assertTrue(body.teleports.isEmpty(), "he walks at full speed, so he is not stuck");
+    }
+
+    @Test
+    @DisplayName("Distance won by looking at him is not taken back with a shortcut")
+    void noShortcutAfterBeingWatched() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        HuntState state = new HuntState(TARGET, 30_000L);
+        state.enter(at(0L, body, new ArrayList<>(), false));
+        chase(state, body, 0L, 10.0D, false);
+
+        for (long now = 100L; now < 8000L; now += 100L) {
+            chase(state, body, now, 40.0D, true);
+        }
+        for (long now = 8000L; now < 12_000L; now += 100L) {
+            chase(state, body, now, 40.0D, false);
+        }
+
+        assertTrue(body.teleports.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Pacing up and down in front of an obstacle still counts as stuck")
+    void pacingIsStuck() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 10));
+        HuntState state = new HuntState(TARGET, 30_000L);
+        state.enter(at(0L, body, new ArrayList<>(), false));
+
+        for (long now = 0L; now <= 3000L; now += 100L) {
+            state.tick(at(now, body, new ArrayList<>(), false));
+            if (!body.teleports.isEmpty()) break;
+            body.position = new Pos(now % 200L == 0L ? 1.0D : -1.0D, 40, 10);
+        }
+
+        assertEquals(1, body.teleports.size());
     }
 
     @Test

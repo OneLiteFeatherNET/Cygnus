@@ -7,6 +7,7 @@ import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Player;
 import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
+import net.onelitefeather.cygnus.team.TeamHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -65,7 +66,8 @@ final class FaceLock {
     private void step(Lock lock) {
         lock.elapsed++;
         Player player = lock.player;
-        if (lock.elapsed > lock.ticks || !player.isOnline()) {
+        // A dead survivor is a spectator by now and may look wherever they want.
+        if (lock.elapsed > lock.ticks || !player.isOnline() || !TeamHelper.isSurvivorTeam(player)) {
             this.release(player);
             return;
         }

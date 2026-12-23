@@ -1,5 +1,6 @@
 package net.onelitefeather.cygnus.creek.consequence;
 
+import net.onelitefeather.cygnus.team.TeamHelper;
 import net.onelitefeather.cygnus.telemetry.TickSectionNames;
 import net.onelitefeather.cygnus.telemetry.TickSections;
 import net.kyori.adventure.key.Key;
@@ -91,7 +92,7 @@ public final class LocatorReveal implements SlenderReveal {
 
     private void step(Reveal reveal) {
         reveal.ticksLeft -= RESEND_TICKS;
-        if (reveal.ticksLeft <= 0 || !reveal.survivor.isOnline() || !reveal.slender.isOnline()) {
+        if (reveal.ticksLeft <= 0 || !isRevealable(reveal.survivor) || !reveal.slender.isOnline()) {
             this.end(reveal);
             return;
         }
@@ -111,6 +112,11 @@ public final class LocatorReveal implements SlenderReveal {
         if (reveal.slender.isOnline()) {
             reveal.slender.sendPacket(SurvivorWaypoint.untrack(reveal.survivor));
         }
+    }
+
+    /** A dead survivor flies around as a spectator, and following them would tell the slender nothing. */
+    private static boolean isRevealable(Player survivor) {
+        return survivor.isOnline() && TeamHelper.isSurvivorTeam(survivor);
     }
 
     private static final class Reveal {
