@@ -251,8 +251,7 @@ public final class Items {
         player.getInventory().setItemStack(PASS_SLOT, ItemStack.builder(Material.PAPER)
                 .customName(Component.text("Slender Pass: " + balance, NamedTextColor.DARK_RED)
                         .decoration(TextDecoration.ITALIC, false))
-                .lore(lore("Right click to play the Slender", "next round, one pass is spent",
-                        "Right click again to cancel"))
+                .lore(lore("Right click to play the Slender", "next round, one pass is spent"))
                 .set(Tags.ITEM_TAG, PASS_ITEM)
                 .build());
     }

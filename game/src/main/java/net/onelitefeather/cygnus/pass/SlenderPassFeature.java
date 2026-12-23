@@ -16,7 +16,8 @@ import net.onelitefeather.cygnus.utils.Items;
  * the release of a reservation when its holder leaves.
  * <p>
  * The feature is disabled while passes are not stored; its command is still registered and answers that the
- * feature is unavailable. The item is handed out by the lobby spawn listener, and taken away when the round starts.
+ * feature is unavailable. The item is handed out by the lobby spawn listener, and taken away
+ * when the round starts. While a reservation exists nobody carries it, {@link SlenderPassService} hands it back.
  * </p>
  *
  * @author TheMeinerLP
@@ -59,7 +60,7 @@ public final class SlenderPassFeature implements GameFeature {
     private void registerListeners() {
         this.node.addListener(PlayerUseItemEvent.class, event -> {
             if (Items.isPassItem(event.getItemStack())) {
-                this.service.toggle(event.getPlayer());
+                this.service.reserve(event.getPlayer());
             }
         });
         this.node.addListener(PlayerDisconnectEvent.class, event -> this.service.release(event.getPlayer().getUuid()));
