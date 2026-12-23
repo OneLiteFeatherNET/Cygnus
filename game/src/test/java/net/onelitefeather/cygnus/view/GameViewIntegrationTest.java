@@ -16,6 +16,8 @@ import net.onelitefeather.cygnus.view.event.ViewUpdateEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MicrotusExtension.class)
@@ -35,7 +37,12 @@ class GameViewIntegrationTest {
 
         gameView.addPlayer(player);
 
-        barCollector.assertSingle();
+        // The empty spacer comes first, so the view's title sits one bossbar row lower
+        List<BossBarPacket> added = barCollector.collect();
+        assertEquals(2, added.size());
+        BossBarPacket.AddAction spacer = assertInstanceOf(BossBarPacket.AddAction.class, added.getFirst().action());
+        assertEquals(Component.empty(), spacer.title());
+        assertNotEquals(added.getFirst().uuid(), added.getLast().uuid());
 
         ViewUpdateEvent updateEvent = new ViewUpdateEvent(100);
 
