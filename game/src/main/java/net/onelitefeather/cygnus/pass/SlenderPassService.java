@@ -122,19 +122,6 @@ public final class SlenderPassService {
     }
 
     /**
-     * The lobby item: reserves for a player who holds no reservation, cancels for the holder.
-     *
-     * @param player the player who used the item
-     */
-    public void toggle(Player player) {
-        if (player.getUuid().equals(this.holder)) {
-            cancel(player);
-        } else {
-            reserve(player);
-        }
-    }
-
-    /**
      * Reserves the Slender for the next round. Refused outside the lobby, while another player holds the
      * reservation, and without a pass. The balance is read first, the decision follows on the tick thread.
      *
