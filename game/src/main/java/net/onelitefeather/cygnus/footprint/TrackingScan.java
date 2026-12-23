@@ -7,10 +7,10 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
-import net.minestom.server.network.packet.server.play.SetCooldownPacket;
 import net.minestom.server.sound.SoundEvent;
 import net.onelitefeather.cygnus.common.config.FootprintConfig;
 import net.onelitefeather.cygnus.team.TeamHelper;
+import net.onelitefeather.cygnus.utils.ItemCooldowns;
 import net.onelitefeather.cygnus.utils.Items;
 
 import java.util.List;
@@ -34,13 +34,9 @@ import java.util.random.RandomGenerator;
  */
 final class TrackingScan {
 
-    /** The client files the cooldown under the tracker's item key, it has no cooldown component. */
-    static final String COOLDOWN_GROUP = Items.TRACKING_MATERIAL.key().asString();
-
     static final Component NOTHING_FOUND = Component.text("No tracks nearby", NamedTextColor.GRAY, TextDecoration.ITALIC);
 
     private static final Sound DENIED = Sound.sound(SoundEvent.BLOCK_NOTE_BLOCK_BASS, Sound.Source.MASTER, 0.6F, 0.5F);
-    private static final double TICK_MILLIS = 50.0D;
 
     private final FootprintConfig config;
     private final SurvivorTrackLog log;
@@ -135,6 +131,6 @@ final class TrackingScan {
     private void sendCooldown(Player slender, long now) {
         long left = this.readyAt - now;
         if (left <= 0L) return;
-        slender.sendPacket(new SetCooldownPacket(COOLDOWN_GROUP, (int) Math.ceil(left / TICK_MILLIS)));
+        slender.sendPacket(ItemCooldowns.ofMillis(Items.TRACKING_MATERIAL, left));
     }
 }
