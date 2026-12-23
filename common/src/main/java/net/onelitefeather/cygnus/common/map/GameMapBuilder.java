@@ -258,15 +258,6 @@ public final class GameMapBuilder extends BaseMapBuilder {
     }
 
     /**
-     * Checks if the map has enough survivor spawns.
-     *
-     * @return true if the map has enough spawns
-     */
-    public boolean hasEnoughSurvivorSpawns() {
-        return true;
-    }
-
-    /**
      * Returns the {@link Pos} where the player spawn which is the Slender for a game.
      *
      * @return the underlying position

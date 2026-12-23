@@ -28,14 +28,10 @@ public final class Messages {
     public static final Component ALREADY_FORCE_STARTED;
     public static final Component PHASE_NOT_RUNNING;
     public static final Component PHASE_FORCE_STARTED;
-    public static final Component VIEW_TIME;
     public static final Component VIEW_PAGES;
     public static final Component SLENDER_WIN_MESSAGE;
     public static final Component SURVIVOR_WIN_MESSAGE;
     public static final Component LIGHT_WENT_OUT;
-    public static final Component ONLY_PLAYERS_HAVE_A_VIEW;
-    public static final Component ONLY_PLAYERS_CAN_BLEED;
-    public static final Component ONLY_PLAYERS_CAN_PREVIEW;
     public static final Component SERVER_FULL;
     public static final Component GAME_ALREADY_STARTED;
     /** @since 2.21.0 */
@@ -62,7 +58,6 @@ public final class Messages {
                 TagResolver.builder().tag("seconds", (argumentQueue, context) -> Tag.preProcessParsed(String.valueOf(forceStartTime))).build());
         PAGE_FOUND_PART = Component.text("found a page!", NamedTextColor.GRAY);
 
-        VIEW_TIME = withMini("<gradient:#ff5555:#fffffff:#ff5555:#ff0d00:#fffffff:0.6>Time:</gradient>");
         VIEW_PAGES = Component.text("Pages:", NamedTextColor.GRAY);
 
         SLENDER_WIN_MESSAGE =
@@ -76,9 +71,6 @@ public final class Messages {
         LEAVE_PART = Component.text("left the game!", NamedTextColor.GRAY);
         JOIN_PART = Component.text("joined the game!", NamedTextColor.GRAY);
         LIGHT_WENT_OUT = withMiniPrefix("<color:#ff00d4>Your light went out!</color>");
-        ONLY_PLAYERS_HAVE_A_VIEW = withMiniPrefix("<red>Only players have a view to lose.");
-        ONLY_PLAYERS_CAN_BLEED = withMiniPrefix("<red>Only players can bleed.");
-        ONLY_PLAYERS_CAN_PREVIEW = withMiniPrefix("<red>Only players can preview the tunnel vision.");
         SERVER_FULL = withMiniPrefix("<red>The server is full! Unable to join!");
         GAME_ALREADY_STARTED = withMiniPrefix("<red>The game has already started! Unable to join!");
         SPECTATOR_PLACES_FULL = withMiniPrefix("<red>All spectator places are taken.");
@@ -91,7 +83,6 @@ public final class Messages {
         SURVIVOR_JOIN_LOWER_PART = withMiniPrefix("<yellow>Right-click pages to capture them.")
                 .append(Component.newline())
                 .append(withMiniPrefix("<yellow>Stay as far away as possible from <color:#5A5A5A>Slenderman</color>"));
-
 
         SLENDER_TAKEOVER_TITLE = withMini("<dark_red><bold>You become the Slender");
 
@@ -315,7 +306,6 @@ public final class Messages {
                 .append(withMini("<gray>Kills: <green><kills>", resolver));
     }
 
-
     @Contract(value = "_, _ -> new", pure = true)
     public static Component getViewComponent(String time, Component pageStatus) {
         return Component.text("Time:", NamedTextColor.GRAY)
@@ -343,22 +333,6 @@ public final class Messages {
                 .append(Component.newline());
     }
 
-    /**
-     * Returns a {@link Component} explaining how the tunnel vision preview command is used.
-     * <p>
-     * The upper bound is passed in rather than written out, so it cannot drift away from the
-     * number of stages the overlay actually has.
-     * </p>
-     *
-     * @param maxStage the highest stage the preview accepts
-     * @return the created {@link Component} reference
-     */
-    @Contract(value = "_ -> new", pure = true)
-    public static Component getTunnelVisionUsageMessage(int maxStage) {
-        return withMiniPrefix("<gray>Usage: <yellow>/tunnelvision stage <0-" + maxStage
-                + "> | intensity <0.0-1.0> | off");
-    }
-
     @Contract(value = "_ -> new", pure = true)
     public static Component getJoinMessage(Player player) {
         return PREFIX.append(Component.space()).append(withMini("<color:#249D9F>" + player.getUsername() + "</color>"))
@@ -383,17 +357,6 @@ public final class Messages {
         var playerTag = TagResolver.builder().tag("player", (_, _) -> playerName).build();
         return PREFIX.append(Component.space())
                 .append(withMini("<gray>The slender <red><player></red> has left the forest!", playerTag));
-    }
-
-    /**
-     * Returns the usage line of the glitch preview command.
-     *
-     * @param levels how many degrees of tearing there are to pick from
-     * @return the created {@link Component} reference
-     */
-    @Contract(value = "_ -> new", pure = true)
-    public static Component getGlitchUsageMessage(int levels) {
-        return withMiniPrefix("<gray>Usage: <yellow>/glitch <1-" + levels + "> | off");
     }
 
     @Contract(value = "_ -> new", pure = true)

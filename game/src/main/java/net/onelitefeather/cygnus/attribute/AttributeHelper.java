@@ -165,16 +165,6 @@ public final class AttributeHelper {
     }
 
     /**
-     * Removes the speed scaling bonus from the player.
-     *
-     * @param player the player to remove the speed scaling from
-     */
-    public static void removeSpeedScale(Player player) {
-        player.getAttribute(Attribute.MOVEMENT_SPEED).removeModifier(SPEED_SCALING_KEY);
-        refreshFieldOfView(player);
-    }
-
-    /**
      * Applies the Slender draining speed modifier to the player.
      *
      * @param player the player to apply the draining speed modifier to

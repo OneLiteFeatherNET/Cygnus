@@ -8,8 +8,7 @@ import java.util.Map;
  * Rates how crowded each page spot of a map is.
  * <p>
  * A part of a map with many spots would draw pages again and again, so the game hands crowded spots
- * out less often, and the setup marks them so a map builder sees where to thin them out. Both read
- * the same weights from here.
+ * out less often.
  * </p>
  *
  * @author theEvilReaper
@@ -26,9 +25,6 @@ public final class PageCrowding {
 
     /** The most share of an even turn a spot on its own gets, so no single tree draws the pages. */
     public static final double MOST_WEIGHT = 2.0D;
-
-    /** Below this weight a spot has clearly more neighbours than the map's average, a third or more. */
-    static final double CROWDED_BELOW = 0.75D;
 
     private PageCrowding() {
     }
@@ -54,15 +50,5 @@ public final class PageCrowding {
         Map<PageResource, Double> weights = new HashMap<>();
         crowds.forEach((spot, crowd) -> weights.put(spot, Math.clamp(average / crowd, LEAST_WEIGHT, MOST_WEIGHT)));
         return weights;
-    }
-
-    /**
-     * Tells whether a spot with this weight sits in a clearly crowded part of the map.
-     *
-     * @param weight the spot's weight from {@link #weights(Collection)}
-     * @return {@code true} if the spot has a third more neighbours than the map's average or more
-     */
-    public static boolean isCrowded(double weight) {
-        return weight < CROWDED_BELOW;
     }
 }

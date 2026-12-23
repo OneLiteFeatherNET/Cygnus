@@ -60,17 +60,6 @@ public final class Helper {
     }
 
     /**
-     * Returns a pseudorandom, uniformly distributed integer between {@code 0} (inclusive)
-     * and the specified {@code maximumValue} (exclusive).
-     *
-     * @param maximumValue the exclusive upper bound for the random integer
-     * @return a random integer between {@code 0} (inclusive) and {@code maximumValue} (exclusive)
-     */
-    public static int getRandomInt(int maximumValue) {
-        return ThreadLocalRandom.current().nextInt(0, maximumValue);
-    }
-
-    /**
      * Adjusts the placement coordinates of a collectible page entity based on the
      * block face/direction it is attached to, ensuring it aligns correctly and remains visible.
      *
