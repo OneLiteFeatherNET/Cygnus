@@ -110,6 +110,70 @@ class PatrolStateTest {
     }
 
     @Test
+    @DisplayName("Sent to the same point again after getting stuck, he looks for a new way there")
+    void looksForANewWayWhenStuck() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        PatrolState state = new PatrolState();
+        state.enter(stuckAt(0L, body, false));
+        state.tick(stuckAt(0L, body, false));
+        int stops = body.stops;
+
+        state.tick(stuckAt(3000L, body, false));
+
+        assertEquals(stops + 1, body.stops, "stopping makes the body forget the way that did not work");
+        assertEquals(A, body.goal);
+    }
+
+    @Test
+    @DisplayName("Stuck in the same place again and again, he disappears and turns up elsewhere")
+    void vanishesWhenStuckForGood() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        PatrolState state = new PatrolState();
+        state.enter(stuckAt(0L, body, false));
+        state.tick(stuckAt(0L, body, false));
+
+        assertSame(state, state.tick(stuckAt(3000L, body, false)));
+        assertSame(state, state.tick(stuckAt(6000L, body, false)));
+        assertInstanceOf(VanishState.class, state.tick(stuckAt(9000L, body, false)));
+    }
+
+    @Test
+    @DisplayName("Stuck for good, he does not disappear while someone looks at him")
+    void staysWhileWatchedWhenStuck() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        PatrolState state = new PatrolState();
+        state.enter(stuckAt(0L, body, false));
+        for (long now = 0L; now <= 8900L; now += 100L) {
+            state.tick(stuckAt(now, body, false));
+        }
+
+        for (long now = 9000L; now <= 20_000L; now += 100L) {
+            assertSame(state, state.tick(stuckAt(now, body, true)));
+        }
+    }
+
+    @Test
+    @DisplayName("Getting stuck in different places does not make him disappear")
+    void keepsWalkingWhenStuckElsewhere() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
+        PatrolState state = new PatrolState();
+        state.enter(stuckAt(0L, body, false));
+
+        for (int place = 0; place < 5; place++) {
+            body.position = new Pos(0, 40, -10.0D * place);
+            long start = place * 4000L;
+            assertSame(state, state.tick(stuckAt(start, body, false)));
+            assertSame(state, state.tick(stuckAt(start + 3000L, body, false)));
+        }
+    }
+
+    /** A step with a route that only ever offers the same point. */
+    private static CreekContext stuckAt(long now, RecordingBody body, boolean watched) {
+        RouteProvider same = (_, _, _) -> Optional.of(new RouteStep(A, 0));
+        return Contexts.context(now, body, same, new ArrayList<>(), far(FIRST, 0.0D, watched));
+    }
+
+    @Test
     @DisplayName("With nowhere to go he stands still")
     void standsStillWithoutAPoint() {
         RecordingBody body = new RecordingBody(new Pos(0, 40, 0));
