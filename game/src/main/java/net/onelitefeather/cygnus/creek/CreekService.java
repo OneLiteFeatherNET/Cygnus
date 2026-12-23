@@ -87,6 +87,7 @@ public final class CreekService {
     private final RepeatingTask task;
     private volatile @Nullable Creek creek;
     private volatile @Nullable CreekVariants variants;
+    private volatile @Nullable PatrolHandover handover;
 
     /**
      * Sets up the service, with its step measured for the slow tick report.
@@ -177,13 +178,15 @@ public final class CreekService {
         this.variants = new CreekVariants(this.config, this.settings, this.spots, this.random, showsUp,
                 (spot, state) -> new Creek(this.bodies.apply(world, spot), new PathRoute(paths), round, state),
                 this::tuning);
+        this.handover = new PatrolHandover(this.settings.personalSpace());
         this.pressure.start(now);
         this.task.start(TICK_MILLIS, ChronoUnit.MILLIS);
     }
 
     /**
      * Runs one step: first the patrolling creek, then the variants. Survivors with a variant do not
-     * see the patrolling creek, and it does not pick them out.
+     * see the patrolling creek, and it does not pick them out. The switch between the two waits until
+     * the survivor looks away, see {@link PatrolHandover}.
      * <p>
      * Once only one survivor is left and {@code activeWithLastSurvivor} is off, the patrolling creek
      * is gone for good and every variant ends.
@@ -197,15 +200,16 @@ public final class CreekService {
         SurvivorSnapshot survivors = SurvivorSnapshot.take(this.survivors.get(), this.dread, this.respite, now);
         if (this.pressure.step(survivors.size(), now)) this.announceSwitch();
         CreekVariants currentVariants = this.variants;
+        PatrolHandover currentHandover = this.handover;
         // Count every survivor here: hiding the patrol from the haunted is not being down to the last one.
         if (!this.config.activeWithLastSurvivor() && survivors.size() <= 1) {
             current.vanishForGood(survivors, now);
             if (currentVariants != null) currentVariants.stop();
-        } else {
+        } else if (currentVariants != null && currentHandover != null) {
             // A haunted survivor already has a creek of their own, so the patrolling one leaves them be.
-            Set<UUID> haunted = currentVariants == null ? Set.of() : currentVariants.running().keySet();
-            current.tick(survivors, haunted, now);
-            if (currentVariants != null) currentVariants.tick(survivors, now);
+            Set<UUID> hidden = currentHandover.hiddenFrom(current, currentVariants.running().keySet(), survivors, now);
+            current.tick(survivors, hidden, now);
+            currentVariants.tick(survivors, id -> currentHandover.mayHaunt(current, id, now), now);
         }
         // Doppelgängers crumble or run out of time even once the creek is gone for good.
         CreekRound currentRound = this.round;
@@ -219,6 +223,7 @@ public final class CreekService {
         this.task.stop();
         CreekVariants currentVariants = this.variants;
         this.variants = null;
+        this.handover = null;
         if (currentVariants != null) currentVariants.stop();
         Creek current = this.creek;
         this.creek = null;
