@@ -5,12 +5,14 @@ import net.onelitefeather.cygnus.common.Messages;
 import net.onelitefeather.cygnus.stats.SlenderPassRepository;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Lets a player with a slender pass reserve the Slender for the next round, and spends the pass when that round
@@ -22,7 +24,8 @@ import java.util.function.Function;
  * (the balance was taken away in the meantime, or the database failed), the holder keeps the role for the round and
  * the failure is reported through {@link DebitFailureListener}. A reservation ends when its holder cancels, leaves
  * or is offline at the round start. The lobby hears of a reservation only once per round, however often it is
- * cancelled and made again.
+ * cancelled and made again. While a reservation exists nobody carries the lobby item; when it ends in the lobby,
+ * everybody gets the item back.
  * </p>
  * <p>
  * Every field is read and written on the tick thread, except what the repository completes on its own executor,
@@ -54,6 +57,7 @@ public final class SlenderPassService {
     private final SlenderPassRepository repository;
     private final Executor tick;
     private final Function<UUID, @Nullable Player> online;
+    private final Supplier<? extends Collection<? extends Player>> players;
     private final BooleanSupplier lobbyOpen;
     private final PassFeedback feedback;
     private final DebitFailureListener debitFailures;
@@ -67,15 +71,18 @@ public final class SlenderPassService {
      * @param repository    stores the balances and the ledger
      * @param tick          applies the results of the repository on the tick thread
      * @param online        finds an online player by UUID, {@code null} when offline
+     * @param players       supplies the online players, who get the item back when a reservation ends
      * @param lobbyOpen     tells whether the lobby phase is running
      * @param feedback      delivers the messages and the item balance
      * @param debitFailures receives a spend that failed at the round start
      */
     public SlenderPassService(SlenderPassRepository repository, Executor tick, Function<UUID, @Nullable Player> online,
-                               BooleanSupplier lobbyOpen, PassFeedback feedback, DebitFailureListener debitFailures) {
+                               Supplier<? extends Collection<? extends Player>> players, BooleanSupplier lobbyOpen,
+                               PassFeedback feedback, DebitFailureListener debitFailures) {
         this.repository = repository;
         this.tick = tick;
         this.online = online;
+        this.players = players;
         this.lobbyOpen = lobbyOpen;
         this.feedback = feedback;
         this.debitFailures = debitFailures;
@@ -100,7 +107,7 @@ public final class SlenderPassService {
     }
 
     /**
-     * Shows the balance on the lobby item of a player who joins the lobby.
+     * Hands the lobby item with the balance to a player who joins the lobby, unless a reservation exists.
      *
      * @param player the player
      */
@@ -173,6 +180,7 @@ public final class SlenderPassService {
         }
         this.holder = null;
         this.feedback.tell(uuid, Messages.PASS_CANCELLED);
+        giveItemsBack(null);
     }
 
     /**
@@ -195,13 +203,15 @@ public final class SlenderPassService {
     }
 
     /**
-     * Drops the reservation of a player who disconnects or leaves the lobby. Nothing is announced.
+     * Drops the reservation of a player who disconnects or leaves the lobby. Nothing is announced, the
+     * others get the lobby item back.
      *
      * @param player the player
      */
     public void release(UUID player) {
         if (player.equals(this.holder)) {
             this.holder = null;
+            giveItemsBack(player);
         }
     }
 
@@ -295,11 +305,25 @@ public final class SlenderPassService {
             this.announced = true;
             this.feedback.tellLobby(Messages.PASS_REDEEMED, uuid);
         }
-        this.feedback.showBalance(uuid, balance);
+        this.feedback.hideItems();
+    }
+
+    /**
+     * Hands the lobby item back to the online players after a reservation ended.
+     *
+     * @param leaving the player who is leaving and gets nothing, {@code null} when nobody leaves
+     */
+    private void giveItemsBack(@Nullable UUID leaving) {
+        if (!this.lobbyOpen.getAsBoolean()) return;
+        for (Player player : this.players.get()) {
+            if (!player.getUuid().equals(leaving)) {
+                onLobbyJoin(player);
+            }
+        }
     }
 
     private void showIfLobby(UUID uuid, int balance) {
-        if (this.lobbyOpen.getAsBoolean()) {
+        if (this.holder == null && this.lobbyOpen.getAsBoolean()) {
             this.feedback.showBalance(uuid, balance);
         }
     }
