@@ -33,7 +33,7 @@ executor and session factory. The pass migration is `V2__slender_pass.sql`, afte
   same pass twice. No database call runs on the tick thread.
 - Lobby redemption, in the `game` module `net.onelitefeather.cygnus.pass`:
   - a hotbar item in the lobby shows the remaining balance in its name and lore; a right-click reserves a round,
-    a second right-click cancels the reservation;
+    the item then disappears for everybody until the reservation ends;
   - the command `/pass` (alias `/pass slender`) reserves, `/pass cancel` cancels and `/pass balance` shows the balance.
     Redemption is allowed only in the lobby phase.
 - Conflict rules: at most one reservation per round, first come first served. Other players are refused with a

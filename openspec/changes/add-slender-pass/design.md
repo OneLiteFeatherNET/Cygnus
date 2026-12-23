@@ -77,11 +77,11 @@ right-click item / /pass  -->  tick thread: command event
 - The balance is read asynchronously. The decision runs on the tick thread when the read returns, so the slot is
   claimed in the order in which the reads return. The phrase "first come" in the specification means "first to be
   confirmed".
-- Right-click on the item and `/pass` share one path. A second right-click, `/pass cancel`, a disconnect, or leaving
-  the lobby release the slot. Releasing does not announce anything.
-- The item shows the last balance read. After a successful reservation, the item and `/pass balance` read the balance
-  again, so the display is never older than the last change made on this server.
-- The announcement names no player. It is sent when the slot is claimed, so the lobby learns that a Slender has been
+- Right-click on the item and `/pass` share one path. `/pass cancel`, a disconnect, or leaving the lobby release
+  the slot. Releasing does not announce anything.
+- While the slot is held nobody carries the item. When it is released in the lobby, everybody gets the item back.
+- The item shows the last balance read. The balance is read again whenever the item is handed out and by `/pass balance`.
+- The announcement names no player. It is sent when the slot is claimed for the first time in a round, so the lobby learns that a Slender has been
   chosen at the same moment the holder does, and nothing else.
 
 ## Round start
