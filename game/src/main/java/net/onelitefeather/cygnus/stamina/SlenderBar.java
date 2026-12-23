@@ -3,7 +3,6 @@ package net.onelitefeather.cygnus.stamina;
 import net.kyori.adventure.sound.Sound;
 import net.minestom.server.event.EventDispatcher;
 import net.minestom.server.item.Material;
-import net.minestom.server.network.packet.server.play.SetCooldownPacket;
 import net.minestom.server.sound.SoundEvent;
 import net.minestom.server.timer.ExecutionType;
 import net.onelitefeather.cygnus.attribute.AttributeHelper;
@@ -12,6 +11,7 @@ import net.onelitefeather.cygnus.common.config.StaminaConfig;
 import net.onelitefeather.cygnus.creek.dread.DreadSource;
 import net.onelitefeather.cygnus.event.StaminaStateChangeEvent;
 import net.onelitefeather.cygnus.player.CygnusPlayer;
+import net.onelitefeather.cygnus.utils.ItemCooldowns;
 
 import java.time.temporal.ChronoUnit;
 import java.util.function.LongSupplier;
@@ -74,15 +74,6 @@ public final class SlenderBar extends StaminaBar implements SlenderBarHelper {
 
     /** How long one tick of the bar takes, in milliseconds. */
     private static final long TICK_MILLIS = 500L;
-
-    /** How long one server tick takes, in milliseconds, the unit the item cooldown is sent in. */
-    private static final long SERVER_TICK_MILLIS = 50L;
-
-    /**
-     * The cooldown group of the eye. The item has no cooldown component of its own, so the client
-     * files its cooldown under the item's key.
-     */
-    static final String COOLDOWN_GROUP = Material.ENDER_EYE.key().asString();
 
     private final String tileChar;
     private final int time;
@@ -207,16 +198,11 @@ public final class SlenderBar extends StaminaBar implements SlenderBarHelper {
 
     /**
      * Shows the slender on his eye how long he has to wait before he can appear again.
-     * <p>
-     * Rounded up to whole server ticks: the client must not hand the eye back a tick before the
-     * server takes it.
-     * </p>
      *
      * @param millis the wait in milliseconds, {@code 0} clears the cooldown
      */
     private void sendCooldown(long millis) {
-        int ticks = (int) Math.ceil((double) millis / SERVER_TICK_MILLIS);
-        player.sendPacket(new SetCooldownPacket(COOLDOWN_GROUP, ticks));
+        player.sendPacket(ItemCooldowns.ofMillis(Material.ENDER_EYE, millis));
     }
 
     /**
