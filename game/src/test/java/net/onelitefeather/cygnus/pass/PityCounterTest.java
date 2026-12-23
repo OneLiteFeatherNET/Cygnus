@@ -137,6 +137,10 @@ class PityCounterTest {
         }
 
         @Override
+        public void hideItems() {
+        }
+
+        @Override
         public void showBalance(UUID player, int balance) {
             throw new AssertionError("the pity counter never shows a balance on the item");
         }
