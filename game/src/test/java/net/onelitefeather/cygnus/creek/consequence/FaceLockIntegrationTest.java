@@ -8,6 +8,8 @@ import net.minestom.testing.Collector;
 import net.minestom.testing.Env;
 import net.minestom.testing.TestConnection;
 import net.onelitefeather.cygnus.CygnusPlayerTestBase;
+import net.onelitefeather.cygnus.common.Tags;
+import net.onelitefeather.cygnus.common.config.GameConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +26,7 @@ class FaceLockIntegrationTest extends CygnusPlayerTestBase {
         Instance instance = env.createFlatInstance();
         TestConnection connection = env.createConnection();
         Player player = connection.connect(instance, new Pos(0, 40, 0));
+        player.setTag(Tags.TEAM_KEY, GameConfig.SURVIVOR_KEY);
         Collector<FacePlayerPacket> faces = connection.trackIncoming(FacePlayerPacket.class);
         FaceLock lock = new FaceLock();
 
@@ -36,11 +39,33 @@ class FaceLockIntegrationTest extends CygnusPlayerTestBase {
     }
 
     @Test
+    @DisplayName("Death lets go of the head at once")
+    void deathLetsGo(Env env) {
+        Instance instance = env.createFlatInstance();
+        TestConnection connection = env.createConnection();
+        Player player = connection.connect(instance, new Pos(0, 40, 0));
+        player.setTag(Tags.TEAM_KEY, GameConfig.SURVIVOR_KEY);
+        FaceLock lock = new FaceLock();
+        lock.lock(player, () -> TARGET, 40);
+        env.tick();
+        Collector<FacePlayerPacket> faces = connection.trackIncoming(FacePlayerPacket.class);
+
+        player.setTag(Tags.TEAM_KEY, GameConfig.SPECTATOR_KEY);
+        for (int tick = 0; tick < 5; tick++) {
+            env.tick();
+        }
+
+        assertTrue(faces.collect().isEmpty());
+        lock.cleanUp();
+    }
+
+    @Test
     @DisplayName("Cleaning up lets go of the head at once")
     void cleanUpLetsGo(Env env) {
         Instance instance = env.createFlatInstance();
         TestConnection connection = env.createConnection();
         Player player = connection.connect(instance, new Pos(0, 40, 0));
+        player.setTag(Tags.TEAM_KEY, GameConfig.SURVIVOR_KEY);
         FaceLock lock = new FaceLock();
         lock.lock(player, () -> TARGET, 40);
         env.tick();

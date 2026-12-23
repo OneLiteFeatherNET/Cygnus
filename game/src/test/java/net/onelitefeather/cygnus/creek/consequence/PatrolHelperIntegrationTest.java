@@ -12,6 +12,8 @@ import net.minestom.testing.Collector;
 import net.minestom.testing.Env;
 import net.minestom.testing.TestConnection;
 import net.onelitefeather.cygnus.CygnusPlayerTestBase;
+import net.onelitefeather.cygnus.common.Tags;
+import net.onelitefeather.cygnus.common.config.GameConfig;
 import net.onelitefeather.cygnus.creek.consequence.catching.StagedCatchConsequence;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -76,6 +78,7 @@ class PatrolHelperIntegrationTest extends CygnusPlayerTestBase {
         Instance instance = env.createFlatInstance();
         TestConnection connection = env.createConnection();
         Player selected = connection.connect(instance, new Pos(0, 40, 0));
+        selected.setTag(Tags.TEAM_KEY, GameConfig.SURVIVOR_KEY);
         Collector<FacePlayerPacket> faces = connection.trackIncoming(FacePlayerPacket.class);
         PatrolHelper patrol = new PatrolHelper(new Random(1));
 
