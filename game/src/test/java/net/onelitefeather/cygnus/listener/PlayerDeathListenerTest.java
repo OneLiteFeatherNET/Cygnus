@@ -294,6 +294,25 @@ class PlayerDeathListenerTest extends CygnusPlayerTestBase {
         assertEquals(1, updates.get());
     }
 
+    @Test
+    @DisplayName("The last survivor dying without an instance still leaves the team and ends the round")
+    void deathWithoutAnInstanceEndsTheRound(@NotNull Env env) {
+        Player slender = env.createPlayer(instance);
+        Player survivor = env.createPlayer(instance);
+        TeamService teamService = teams(slender, survivor);
+        GamePhase gamePhase = gamePhase();
+        List<GameFinishEvent> finishes = trackFinishes();
+        survivor.remove();
+        assertNull(survivor.getInstance(), "the test needs a survivor without an instance");
+
+        listener(gamePhase, teamService, () -> {}).accept(new PlayerDeathEvent(survivor, null, null));
+
+        assertTrue(teamService.getTeam(GameConfig.SURVIVOR_KEY).orElseThrow().isEmpty());
+        assertTrue(gamePhase.isFinished());
+        assertEquals(List.of(new GameFinishEvent(GameFinishEvent.Reason.ALL_SURVIVOR_DEAD, slender)), finishes);
+        assertTrue(DeathStrikeTest.bolts(instance).isEmpty(), "there is no place to strike");
+    }
+
     private static TeamService teams(Player slender, Player... survivors) {
         TeamService teamService = TeamService.of();
         Team slenderTeam = Team.of(GameConfig.SLENDER_KEY, 1);
