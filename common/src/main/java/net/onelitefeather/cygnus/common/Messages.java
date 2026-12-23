@@ -150,7 +150,7 @@ public final class Messages {
     /** @since 2.21.0 */
     public static final Component PASS_ALREADY_RESERVED = withPrefix(Component.text("You already hold the slender pass for this round.", NamedTextColor.YELLOW));
     /** @since 2.21.0 */
-    public static final Component PASS_RESERVED = withPrefix(Component.text("You will play the Slender this round. The pass is spent when the round starts.", NamedTextColor.GREEN));
+    public static final Component PASS_RESERVED = withPrefix(Component.text("You will play the Slender this round. The pass is spent when the round starts. Use /pass cancel to give it up.", NamedTextColor.GREEN));
     /** @since 2.21.0 */
     public static final Component PASS_CANCELLED = withPrefix(Component.text("Your slender pass reservation is cancelled.", NamedTextColor.GRAY));
     /** @since 2.21.0 */

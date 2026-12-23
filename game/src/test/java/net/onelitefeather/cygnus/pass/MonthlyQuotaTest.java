@@ -105,6 +105,10 @@ class MonthlyQuotaTest {
         }
 
         @Override
+        public void hideItems() {
+        }
+
+        @Override
         public void showBalance(UUID player, int balance) {
             throw new AssertionError("the quota never shows a balance on the item");
         }

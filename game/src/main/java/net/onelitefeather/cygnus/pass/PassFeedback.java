@@ -31,6 +31,13 @@ public interface PassFeedback {
     void tellLobby(Component message, UUID except);
 
     /**
+     * Takes the lobby item from every online player, because the pass of this round is reserved.
+     *
+     * @since 2.22.0
+     */
+    void hideItems();
+
+    /**
      * Shows a balance on the player's lobby item.
      *
      * @param player  the player

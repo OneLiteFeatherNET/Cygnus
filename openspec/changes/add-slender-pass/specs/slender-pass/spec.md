@@ -19,18 +19,13 @@ A balance SHALL NEVER be negative.
 ### Requirement: Redemption is reserved in the lobby
 
 A player with a balance of at least one SHALL be able to reserve the Slender role for the next round in the lobby,
-either by right-clicking the redemption item or with `/pass` (alias `/pass slender`). A second right-click or
-`/pass cancel` SHALL cancel the reservation. A reservation SHALL NOT change the balance.
+either by right-clicking the redemption item or with `/pass` (alias `/pass slender`). `/pass cancel` SHALL cancel the
+reservation. A reservation SHALL NOT change the balance.
 
 #### Scenario: Reserving with the item
 
 - **WHEN** a player with balance 2 right-clicks the redemption item in the lobby
 - **THEN** the player holds the reservation and the balance is still 2
-
-#### Scenario: Cancelling with a second right-click
-
-- **WHEN** a player who holds the reservation right-clicks the item again
-- **THEN** the reservation is released and the balance is unchanged
 
 #### Scenario: Cancelling with the command
 
@@ -41,6 +36,22 @@ either by right-clicking the redemption item or with `/pass` (alias `/pass slend
 
 - **WHEN** a player runs `/pass balance`
 - **THEN** the player sees the current balance
+
+### Requirement: Nobody carries the redemption item while a reservation exists
+
+When a reservation is made, the redemption item SHALL be taken from every player, and a player who joins the lobby
+afterwards SHALL NOT receive it. When the reservation ends while the lobby phase is running, every player in the lobby
+SHALL receive the item again with their current balance.
+
+#### Scenario: Item disappears
+
+- **WHEN** player A reserves the Slender role with player B present
+- **THEN** neither A nor B carries the redemption item
+
+#### Scenario: Item returns after a cancel or a disconnect
+
+- **WHEN** the holder cancels the reservation or disconnects during the lobby phase
+- **THEN** every remaining player in the lobby carries the redemption item again
 
 ### Requirement: Redemption is allowed only in the lobby
 
@@ -74,8 +85,8 @@ SHALL be refused with a message, and SHALL keep the pass. A player with a balanc
 
 ### Requirement: Lobby learns that a pass was redeemed without the player name
 
-When a reservation is made, every player in the lobby SHALL receive a message that a pass was redeemed. The message
-SHALL NOT name the player.
+When the first reservation for a round is made, every other player in the lobby SHALL receive a message that a pass was
+redeemed. The message SHALL NOT name the player. Further reservations for the same round SHALL NOT be announced again.
 
 #### Scenario: Lobby announcement
 
@@ -87,6 +98,11 @@ SHALL NOT name the player.
 
 - **WHEN** a reservation is cancelled
 - **THEN** no redemption message is sent to the lobby
+
+#### Scenario: Reserving again is not announced
+
+- **WHEN** a reservation is cancelled and any player reserves again before the round starts
+- **THEN** no second redemption message is sent to the lobby
 
 ### Requirement: A reservation ends when its holder leaves the lobby
 

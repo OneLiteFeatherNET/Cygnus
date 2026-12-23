@@ -260,6 +260,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                     pityCounter::roundFinished);
             this.slenderPassService = new SlenderPassService(passes, tick,
                     MinecraftServer.getConnectionManager()::getOnlinePlayerByUuid,
+                    MinecraftServer.getConnectionManager()::getOnlinePlayers,
                     () -> this.linearPhaseSeries.getCurrentPhase() instanceof LobbyPhase,
                     passFeedback,
                     (player, roundId, cause) -> LOGGER.warn("Spending the slender pass of {} for round {} failed, "

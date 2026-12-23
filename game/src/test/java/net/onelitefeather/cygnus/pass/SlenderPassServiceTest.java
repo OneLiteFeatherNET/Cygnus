@@ -25,13 +25,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,7 +58,7 @@ class SlenderPassServiceTest {
     private Executor tick = Runnable::run;
 
     private SlenderPassService service(SlenderPassRepository passes) {
-        return new SlenderPassService(passes, tick, online::get, lobby::get, feedback,
+        return new SlenderPassService(passes, tick, online::get, () -> List.copyOf(online.values()), lobby::get, feedback,
                 (player, roundId, cause) -> failures.add(new DebitFailure(player, roundId)));
     }
 
@@ -132,13 +132,13 @@ class SlenderPassServiceTest {
     }
 
     @Test
-    void toggleCancelsTheOwnReservationWithoutChangingTheBalance(@NotNull Env env) {
+    void cancelReleasesTheOwnReservationWithoutChangingTheBalance(@NotNull Env env) {
         Player alice = join(env, instance(env));
         repository.give(alice.getUuid(), 1).join();
         SlenderPassService service = service(repository);
         service.reserve(alice);
 
-        service.toggle(alice);
+        service.cancel(alice);
 
         assertEquals(Optional.empty(), service.reservedBy());
         assertEquals(1, repository.balance(alice.getUuid()).join());
@@ -186,6 +186,38 @@ class SlenderPassServiceTest {
         assertEquals(alice.getUuid(), announcement.except(), "the holder hears the reservation as a personal message");
         String text = PlainTextComponentSerializer.plainText().serialize(announcement.message());
         assertFalse(text.contains(alice.getUsername()), "the lobby announcement must not name the holder");
+    }
+
+    @Test
+    void reservingAgainAfterACancelIsNotAnnouncedAgain(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        repository.give(bob.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        service.cancel(alice);
+        service.reserve(alice);
+        service.cancel(alice);
+
+        service.reserve(bob);
+
+        assertEquals(Optional.of(bob.getUuid()), service.reservedBy());
+        assertEquals(1, feedback.lobbyMessages().size(), "the lobby hears of a pass only once per round");
+    }
+
+    @Test
+    void nextRoundIsAnnouncedAgain(@NotNull Env env) {
+        Player alice = join(env, instance(env));
+        repository.give(alice.getUuid(), 2).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        service.claimRound(ROUND);
+
+        service.reserve(alice);
+
+        assertEquals(2, feedback.lobbyMessages().size());
     }
 
     @Test
@@ -342,15 +374,121 @@ class SlenderPassServiceTest {
     }
 
     @Test
-    void reservationGetsAnItemRefreshWithTheNewBalance(@NotNull Env env) {
+    void reservationTakesTheItemFromEverybody(@NotNull Env env) {
         Player alice = join(env, instance(env));
         repository.give(alice.getUuid(), 2).join();
         SlenderPassService service = service(repository);
 
         service.reserve(alice);
 
-        assertNotNull(feedback.shown().stream().filter(shown -> shown.balance() == 2).findFirst().orElse(null),
-                "the item must show the balance that was read for the reservation");
+        assertEquals(1, feedback.hidden());
+        assertTrue(feedback.shown().isEmpty(), "the holder must not get the item back");
+    }
+
+    @Test
+    void refusedReservationLeavesTheItems(@NotNull Env env) {
+        Player bob = join(env, instance(env));
+        SlenderPassService service = service(repository);
+
+        service.reserve(bob);
+
+        assertEquals(0, feedback.hidden());
+    }
+
+    @Test
+    void joinAndBalanceShowNoItemWhileThePassIsReserved(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        Player bob = join(env, instance);
+
+        service.onLobbyJoin(bob);
+        service.balance(bob);
+
+        assertTrue(feedback.shown().isEmpty());
+        assertEquals(Messages.passBalance(0), feedback.lastTold(bob.getUuid()));
+    }
+
+    @Test
+    void cancelGivesTheItemBackToEverybody(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 2).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+
+        service.cancel(alice);
+
+        assertEquals(Set.of(new RecordingFeedback.Shown(alice.getUuid(), 2), new RecordingFeedback.Shown(bob.getUuid(), 0)),
+                Set.copyOf(feedback.shown()));
+    }
+
+    @Test
+    void disconnectOfTheHolderGivesTheItemBackToTheOthers(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+
+        service.release(alice.getUuid());
+
+        assertEquals(List.of(new RecordingFeedback.Shown(bob.getUuid(), 0)), feedback.shown());
+    }
+
+    @Test
+    void disconnectOfAnotherPlayerGivesNothingBack(@NotNull Env env) {
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+
+        service.release(bob.getUuid());
+
+        assertEquals(Optional.of(alice.getUuid()), service.reservedBy());
+        assertTrue(feedback.shown().isEmpty());
+    }
+
+    @Test
+    void itemStaysAwayWhenThePassIsReservedAgainBeforeTheBalancesAreRead(@NotNull Env env) {
+        tick = tickQueue::add;
+        Instance instance = instance(env);
+        Player alice = join(env, instance);
+        Player bob = join(env, instance);
+        repository.give(alice.getUuid(), 1).join();
+        repository.give(bob.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        drainTickQueue();
+        service.cancel(alice);
+        service.reserve(bob);
+        Runnable giveBackFirst = tickQueue.pollFirst();
+        Runnable giveBackSecond = tickQueue.pollFirst();
+        drainTickQueue();
+        giveBackFirst.run();
+        giveBackSecond.run();
+
+        assertEquals(Optional.of(bob.getUuid()), service.reservedBy());
+        assertTrue(feedback.shown().isEmpty(), "a late balance must not bring the item back");
+    }
+
+    @Test
+    void cancelOutsideTheLobbyGivesNoItemBack(@NotNull Env env) {
+        Player alice = join(env, instance(env));
+        repository.give(alice.getUuid(), 1).join();
+        SlenderPassService service = service(repository);
+        service.reserve(alice);
+        lobby.set(false);
+
+        service.cancel(alice);
+
+        assertTrue(feedback.shown().isEmpty());
     }
 
     private record DebitFailure(UUID player, UUID roundId) {
@@ -364,6 +502,7 @@ class SlenderPassServiceTest {
         private final List<Sent> personal = new ArrayList<>();
         private final List<Lobby> lobby = new ArrayList<>();
         private final List<Shown> shown = new ArrayList<>();
+        private int hidden;
 
         record Sent(UUID player, Component message) {
         }
@@ -385,6 +524,11 @@ class SlenderPassServiceTest {
         }
 
         @Override
+        public void hideItems() {
+            hidden++;
+        }
+
+        @Override
         public void showBalance(UUID player, int balance) {
             shown.add(new Shown(player, balance));
         }
@@ -400,6 +544,10 @@ class SlenderPassServiceTest {
 
         List<Lobby> lobbyMessages() {
             return lobby;
+        }
+
+        int hidden() {
+            return hidden;
         }
 
         List<Shown> shown() {

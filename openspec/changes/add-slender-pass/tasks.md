@@ -33,7 +33,7 @@
 
 - [x] 3.1 `SlenderPassService` with the in-memory slot, the async balance read and the tick decision
 - [x] 3.2 Reservation, cancel, release on disconnect; the lobby exit and the round start release it as well
-- [x] 3.3 The lobby item in `Items` (slot 2), the balance in name and lore, right-click reserves and cancels
+- [x] 3.3 The lobby item in `Items` (slot 2), the balance in name and lore, right-click reserves
 - [x] 3.4 `PassCommand` (`/pass`, `/pass slender`, `/pass cancel`, `/pass balance`), refusing outside the lobby
 - [x] 3.5 The lobby announcement that a pass was redeemed, without a player name
 - [x] 3.6 `./gradlew :game:test` green
