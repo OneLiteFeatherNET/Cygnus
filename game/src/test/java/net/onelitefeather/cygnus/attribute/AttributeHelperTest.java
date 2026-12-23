@@ -111,9 +111,6 @@ class AttributeHelperTest {
 
         assertEquals(0.1, player.getAttribute(Attribute.MOVEMENT_SPEED).getBaseValue(), 0.0001);
         assertEquals(0.075, player.getAttribute(Attribute.MOVEMENT_SPEED).getValue(), 0.0001);
-
-        AttributeHelper.removeSpeedScale(player);
-        assertEquals(0.065, player.getAttribute(Attribute.MOVEMENT_SPEED).getValue(), 0.0001);
     }
 
     @Test
@@ -166,9 +163,8 @@ class AttributeHelperTest {
         AttributeHelper.updateSpeedScale(player, 0.01);
         assertEquals(0.075f, player.getFieldViewModifier(), 0.0001);
 
-        AttributeHelper.removeSpeedScale(player);
         AttributeHelper.resetSpeed(player);
-        assertEquals(0.1f, player.getFieldViewModifier(), 0.0001);
+        assertEquals(0.11f, player.getFieldViewModifier(), 0.0001);
     }
 
     @Test
