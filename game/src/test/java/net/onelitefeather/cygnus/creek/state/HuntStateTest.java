@@ -137,6 +137,30 @@ class HuntStateTest {
     }
 
     @Test
+    @DisplayName("When the time is up while the target looks at him, he stays until they look away")
+    void staysWhileWatchedAtTheEnd() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 1));
+        List<UUID> caught = new ArrayList<>();
+        HuntState state = new HuntState(TARGET, 30_000L);
+
+        assertSame(state, state.tick(at(30_000L, body, caught, true)));
+        assertSame(DoneState.INSTANCE, state.tick(at(30_100L, body, caught, false)));
+        assertEquals(HuntEnd.TIMEOUT, state.end());
+        assertTrue(caught.isEmpty(), "the hunt was over, so looking away is safe");
+    }
+
+    @Test
+    @DisplayName("Looking at him holds him back only for so long")
+    void watchingDoesNotHoldHimForever() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, 10));
+        HuntState state = new HuntState(TARGET, 30_000L);
+
+        long latest = 30_000L + CreekState.MAX_WATCHED_MILLIS;
+        assertSame(state, state.tick(at(latest - 1L, body, new ArrayList<>(), true)));
+        assertSame(DoneState.INSTANCE, state.tick(at(latest, body, new ArrayList<>(), true)));
+    }
+
+    @Test
     @DisplayName("Stuck, he takes a shortcut close to the target")
     void takesAShortcut() {
         RecordingBody body = new RecordingBody(new Pos(0, 40, 10));

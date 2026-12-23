@@ -107,9 +107,10 @@ public final class HuntState implements CreekState {
     public CreekState tick(CreekContext ctx) {
         Optional<SurvivorView> found = ctx.survivor(this.target);
         if (found.isEmpty()) return this.over(ctx, HuntEnd.GONE);
-        if (ctx.now() >= this.endsAt) return this.over(ctx, HuntEnd.TIMEOUT);
 
         SurvivorView view = found.get();
+        if (ctx.timeUp(this.endsAt, view)) return this.over(ctx, HuntEnd.TIMEOUT);
+
         CreekConfig config = ctx.config();
         CreekBody body = ctx.body();
 

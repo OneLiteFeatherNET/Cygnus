@@ -60,6 +60,37 @@ class StalkStateTest {
     }
 
     @Test
+    @DisplayName("When the time is up while the target looks at him, he stays until they look away")
+    void staysWhileWatchedAtTheEnd() {
+        RecordingBody body = new RecordingBody(IN_THE_BAND);
+        StalkState state = new StalkState(TARGET, 1000L);
+
+        assertSame(state, state.tick(at(1000L, body, target(0.3D, true))));
+        assertSame(DoneState.INSTANCE, state.tick(at(1100L, body, target(0.3D, false))));
+    }
+
+    @Test
+    @DisplayName("Looking at him holds him back only for so long")
+    void watchingDoesNotHoldHimForever() {
+        RecordingBody body = new RecordingBody(IN_THE_BAND);
+        StalkState state = new StalkState(TARGET, 1000L);
+
+        long latest = 1000L + CreekState.MAX_WATCHED_MILLIS;
+        assertSame(state, state.tick(at(latest - 1L, body, target(0.3D, true))));
+        assertSame(DoneState.INSTANCE, state.tick(at(latest, body, target(0.3D, true))));
+    }
+
+    @Test
+    @DisplayName("A stalk whose time is up no longer turns into a hunt")
+    void noHuntAfterTheEnd() {
+        RecordingBody body = new RecordingBody(IN_THE_BAND);
+        StalkState state = new StalkState(TARGET, 20_000L);
+        state.enter(at(0L, body, target(0.6D, false)));
+
+        assertSame(state, state.tick(at(20_000L, body, target(0.6D, true))));
+    }
+
+    @Test
     @DisplayName("At the hunt threshold the stalk turns into a hunt once it has run long enough")
     void turnsIntoAHunt() {
         RecordingBody body = new RecordingBody(IN_THE_BAND);

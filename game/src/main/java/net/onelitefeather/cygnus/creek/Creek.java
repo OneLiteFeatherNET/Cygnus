@@ -10,6 +10,7 @@ import net.onelitefeather.cygnus.creek.state.CreekContext;
 import net.onelitefeather.cygnus.creek.state.CreekMood;
 import net.onelitefeather.cygnus.creek.state.CreekState;
 import net.onelitefeather.cygnus.creek.state.HuntState;
+import net.onelitefeather.cygnus.creek.state.PatrolState;
 import net.onelitefeather.cygnus.creek.state.StalkState;
 import net.onelitefeather.cygnus.creek.state.SurvivorView;
 import net.onelitefeather.cygnus.creek.state.VanishState;
@@ -200,6 +201,36 @@ final class Creek {
             views.add(base.get(index).withSight(sees, inSight));
         }
         return views;
+    }
+
+    /**
+     * Tells whether a survivor saw this creek in the last step.
+     *
+     * @param survivor the survivor's id
+     * @return {@code true} if they saw it and it is still shown to them
+     */
+    boolean isWatchedBy(UUID survivor) {
+        return this.seenLastStep.contains(survivor) && this.body.isVisibleTo(survivor);
+    }
+
+    /**
+     * Tells whether this creek is staring at a survivor it picked out.
+     *
+     * @param survivor the survivor's id
+     * @return {@code true} while the stare lasts
+     */
+    boolean isStaringAt(UUID survivor) {
+        return this.state instanceof PatrolState patrol && patrol.staring().filter(survivor::equals).isPresent();
+    }
+
+    /**
+     * Tells whether a survivor would see this creek if it was shown to them.
+     *
+     * @param survivor the survivor
+     * @return {@code true} if they look at where it is
+     */
+    boolean isInViewOf(Player survivor) {
+        return this.sight().sees(survivor, this.body.entity());
     }
 
     private boolean closeEnough(SurvivorView view, double reach) {

@@ -19,6 +19,7 @@ import java.util.random.RandomGenerator;
  * just out of view. The longer the stalk lasts, the closer it creeps: it starts at
  * {@code stalkMinDistance} to {@code stalkMaxDistance} away, as the map sets them, and ends at {@link #END_MIN_DISTANCE}
  * to {@link #END_MAX_DISTANCE}. The stalk is over when time runs out or the survivor is gone.
+ * If the survivor looks at it when time runs out, it waits until they look away.
  * </p>
  * <p>
  * In the shadow mood it comes back at the end distance right after a look, and once per stalk it
@@ -143,9 +144,10 @@ public final class StalkState implements CreekState {
     @Override
     public CreekState tick(CreekContext ctx) {
         Optional<SurvivorView> found = ctx.survivor(this.target);
-        if (found.isEmpty() || ctx.now() >= this.endsAt) return DoneState.INSTANCE;
+        if (found.isEmpty()) return DoneState.INSTANCE;
 
         SurvivorView view = found.get();
+        if (ctx.timeUp(this.endsAt, view)) return DoneState.INSTANCE;
         if (this.mayHunt(ctx, view)) return HuntState.starting(this.target, ctx);
 
         CreekBody body = ctx.body();
@@ -179,6 +181,8 @@ public final class StalkState implements CreekState {
      * Tells whether the stalk may turn into a hunt in this step.
      */
     private boolean mayHunt(CreekContext ctx, SurvivorView view) {
+        // Past the end it only waits for the survivor to look away.
+        if (ctx.now() >= this.endsAt) return false;
         CreekTuning tuning = ctx.tuning();
         if (view.dread() < tuning.huntThreshold()) return false;
         if (ctx.now() - this.startedAt < tuning.huntMinStalkMillis()) return false;

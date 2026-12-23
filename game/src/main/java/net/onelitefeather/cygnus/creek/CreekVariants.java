@@ -108,13 +108,24 @@ final class CreekVariants {
     }
 
     /**
-     * Runs one step: lets every variant act, clears away the finished ones and starts new ones
-     * while there is room.
+     * Runs one step in which a variant may start for everyone.
      *
      * @param survivors the survivors of this step
      * @param now       the current time in milliseconds
      */
     void tick(SurvivorSnapshot survivors, long now) {
+        this.tick(survivors, _ -> true, now);
+    }
+
+    /**
+     * Runs one step: lets every variant act, clears away the finished ones and starts new ones
+     * while there is room.
+     *
+     * @param survivors the survivors of this step
+     * @param mayHaunt  whether a variant may start for a survivor in this step
+     * @param now       the current time in milliseconds
+     */
+    void tick(SurvivorSnapshot survivors, Predicate<UUID> mayHaunt, long now) {
         List<SurvivorView> views = survivors.views();
         this.tickRunning(survivors, now);
         if (now < this.allowedAt) return;
@@ -123,7 +134,7 @@ final class CreekVariants {
         int free = capacity(views.size()) - this.running.size();
         while (free > 0) {
             Optional<SurvivorView> target = pick(views, this.config.stalk().threshold(),
-                    id -> this.isFree(id, now) && !noSpot.contains(id));
+                    id -> this.isFree(id, now) && !noSpot.contains(id) && mayHaunt.test(id));
             if (target.isEmpty()) return;
             if (this.start(target.get(), now)) {
                 free--;
