@@ -235,6 +235,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
             Path path = ServiceBootstrap.resolveWorkingDirectory();
             this.teamService = TeamService.of();
             Supplier<Set<Player>> survivors = () -> TeamHelper.survivorsOf(this.teamService);
+            Supplier<@Nullable Player> slender = () -> TeamHelper.slenderOf(this.teamService);
             this.linearPhaseSeries = new TracedPhaseSeries<>("game", this.roundTracer);
             this.jumpscareManager = new JumpScareManager(tickSections);
             try (TraceStep ignored = startup.child("cygnus.startup.config")) {
@@ -361,7 +362,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                         new PossessionFeature(this.gameConfig.possession(), this.gameConfig.creek().enabled(),
                                 creekModule.possessionTarget(),
                                 survivors,
-                                () -> TeamHelper.slenderOf(this.teamService),
+                                slender,
                                 System::currentTimeMillis),
                         sanityService,
                         new AdrenalineService(
@@ -375,7 +376,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                                 survivors,
                                 tickSections),
                         new FootprintFeature(this.gameConfig.footprint(),
-                                () -> TeamHelper.slenderOf(this.teamService),
+                                slender,
                                 System::currentTimeMillis),
                         new PageRevealFeature(this.pageProvider::interactablePages,
                                 survivors,
