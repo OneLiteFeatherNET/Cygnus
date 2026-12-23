@@ -15,7 +15,6 @@ import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerInputEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.item.Material;
-import net.minestom.server.network.packet.server.play.SetCooldownPacket;
 import net.minestom.server.sound.SoundEvent;
 import net.onelitefeather.cygnus.GameFeature;
 import net.onelitefeather.cygnus.common.Tags;
@@ -26,6 +25,7 @@ import net.onelitefeather.cygnus.event.PossessionEndEvent;
 import net.onelitefeather.cygnus.event.SlenderReviveEvent;
 import net.onelitefeather.cygnus.stamina.SlenderBarHelper;
 import net.onelitefeather.cygnus.team.TeamHelper;
+import net.onelitefeather.cygnus.utils.ItemCooldowns;
 import net.onelitefeather.cygnus.utils.Items;
 import net.onelitefeather.cygnus.utils.RepeatingTask;
 import net.onelitefeather.cygnus.visibility.VisibilityRules;
@@ -65,9 +65,8 @@ public final class PossessionFeature implements GameFeature {
     /** How many ticks the other slender items stay locked after he is back in his body. */
     static final int LOCK_OFFSET_TICKS = 10;
 
-    /** The cooldown groups of the items locked while he looks through the creek's eyes. */
-    static final List<String> LOCKED_GROUPS = List.of(Material.ENDER_EYE.key().asString(),
-            Items.TRACKING_MATERIAL.key().asString());
+    /** The items locked while he looks through the creek's eyes. */
+    static final List<Material> LOCKED_ITEMS = List.of(Material.ENDER_EYE, Items.TRACKING_MATERIAL);
 
     private static final int TICKS_PER_SECOND = 20;
 
@@ -338,8 +337,8 @@ public final class PossessionFeature implements GameFeature {
      * @param ticks  how long they stay locked
      */
     private static void lockItems(Player player, int ticks) {
-        for (String group : LOCKED_GROUPS) {
-            player.sendPacket(new SetCooldownPacket(group, ticks));
+        for (Material material : LOCKED_ITEMS) {
+            player.sendPacket(ItemCooldowns.ofTicks(material, ticks));
         }
     }
 

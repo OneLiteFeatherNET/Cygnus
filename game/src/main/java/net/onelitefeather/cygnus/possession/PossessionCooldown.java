@@ -1,7 +1,7 @@
 package net.onelitefeather.cygnus.possession;
 
 import net.minestom.server.entity.Player;
-import net.minestom.server.network.packet.server.play.SetCooldownPacket;
+import net.onelitefeather.cygnus.utils.ItemCooldowns;
 import net.onelitefeather.cygnus.utils.Items;
 
 import java.util.Map;
@@ -22,11 +22,6 @@ import java.util.function.LongSupplier;
  * @since 2.16.0
  */
 final class PossessionCooldown {
-
-    /** The client files the cooldown under the item's key, it has no cooldown component. */
-    static final String COOLDOWN_GROUP = Items.POSSESSION_MATERIAL.key().asString();
-
-    private static final double TICK_MILLIS = 50.0D;
 
     private final long millis;
     private final LongSupplier clock;
@@ -98,6 +93,6 @@ final class PossessionCooldown {
     }
 
     private void send(Player player, long millis) {
-        player.sendPacket(new SetCooldownPacket(COOLDOWN_GROUP, (int) Math.ceil(millis / TICK_MILLIS)));
+        player.sendPacket(ItemCooldowns.ofMillis(Items.POSSESSION_MATERIAL, millis));
     }
 }
