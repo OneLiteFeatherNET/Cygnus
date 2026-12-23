@@ -16,7 +16,6 @@ import net.onelitefeather.cygnus.vitality.Vitality;
 
 import java.util.Collection;
 import java.util.UUID;
-import java.util.function.BiPredicate;
 
 /**
  * Shared behaviour of the slender's bar: his swing at the survivors in range, his blindness and the
@@ -42,8 +41,6 @@ public interface SlenderBarHelper {
     int SOUND_RANGE = 16;
 
     TimedPotion BLINDNESS = new TimedPotion(new Potion(PotionEffect.BLINDNESS, (byte) 1, -1), 0);
-
-    BiPredicate<UUID, UUID> UUID_COMPARATOR = UUID::equals;
 
     /**
      * What one swing did to the survivors in range. Both can be true at once, since every survivor
@@ -98,7 +95,7 @@ public interface SlenderBarHelper {
         long now = System.currentTimeMillis();
         for (Entity nearbyEntity : instance.getNearbyEntities(center, range)) {
             if (!(nearbyEntity instanceof CygnusPlayer target)) continue;
-            if (UUID_COMPARATOR.test(uuid, target.getUuid())) continue;
+            if (uuid.equals(target.getUuid())) continue;
             if (!isDamageableSurvivor(target)) continue;
             double hearts = swing.roll(dread.dreadOf(target.getUuid(), now));
             if (hearts <= 0.0D) {
@@ -167,7 +164,7 @@ public interface SlenderBarHelper {
 
         for (Entity nearbyEntity : nearbyEntities) {
             if (!(nearbyEntity instanceof Player target)) continue;
-            if (UUID_COMPARATOR.test(uuid, target.getUuid())) continue;
+            if (uuid.equals(target.getUuid())) continue;
             // The teleport sound fires exactly when the slender turns invisible, so it would tell a
             // spectator both the position and the state of the slender. Only survivors may hear it.
             if (!TeamHelper.isSurvivorTeam(target)) continue;
