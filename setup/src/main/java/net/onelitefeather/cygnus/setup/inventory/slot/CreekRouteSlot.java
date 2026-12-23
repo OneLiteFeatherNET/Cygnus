@@ -3,13 +3,10 @@ package net.onelitefeather.cygnus.setup.inventory.slot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.entity.Player;
-import net.minestom.server.inventory.click.Click;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.onelitefeather.cygnus.common.creek.CreekRoute;
 import net.onelitefeather.cygnus.common.creek.CreekWaypoint;
-import net.theevilreaper.aves.inventory.click.ClickHolder;
-import net.theevilreaper.aves.inventory.slot.Slot;
 
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +22,7 @@ import static net.onelitefeather.cygnus.setup.util.SetupMessages.SELECT_CLICK;
  * @version 1.0.0
  * @since 2.15.0
  */
-public final class CreekRouteSlot extends Slot {
+public final class CreekRouteSlot extends SelectableSlot {
 
     private final CreekRoute route;
     private final boolean active;
@@ -40,22 +37,9 @@ public final class CreekRouteSlot extends Slot {
      */
     public CreekRouteSlot(CreekRoute route, boolean active, BiConsumer<Player, String> select,
                           BiConsumer<Player, String> delete) {
+        super(route.name(), select, delete);
         this.route = route;
         this.active = active;
-        String name = route.name();
-        this.setClick((player, _, click, _, result) -> {
-            result.accept(ClickHolder.cancelClick());
-            switch (click) {
-                case Click.Left _ -> {
-                    player.closeInventory();
-                    select.accept(player, name);
-                }
-                case Click.Right _ -> delete.accept(player, name);
-                default -> {
-                    // Nothing to do here
-                }
-            }
-        });
     }
 
     @Override
