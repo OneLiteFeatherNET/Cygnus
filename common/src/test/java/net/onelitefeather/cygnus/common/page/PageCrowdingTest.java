@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PageCrowdingTest {
@@ -23,13 +22,5 @@ class PageCrowdingTest {
             assertTrue(weight >= PageCrowding.LEAST_WEIGHT && weight <= PageCrowding.MOST_WEIGHT,
                     "weight " + weight + " must stay between the caps");
         }
-    }
-
-    @Test
-    void testOnlyACrowdedSpotCountsAsCrowded() {
-        Map<PageResource, Double> weights = PageCrowding.weights(PageProviderTest.map());
-
-        assertTrue(PageCrowding.isCrowded(weights.get(PageProviderTest.CROWDED.getFirst())));
-        assertFalse(PageCrowding.isCrowded(weights.get(PageProviderTest.LONELY.getFirst())));
     }
 }

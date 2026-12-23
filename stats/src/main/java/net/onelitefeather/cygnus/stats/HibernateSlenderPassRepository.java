@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
 
@@ -241,35 +240,11 @@ public final class HibernateSlenderPassRepository implements SlenderPassReposito
     }
 
     private <T> CompletableFuture<T> read(Function<Session, T> query) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        try {
-            this.executor.execute(() -> {
-                try {
-                    result.complete(this.sessionFactory.fromSession(query));
-                } catch (RuntimeException exception) {
-                    result.completeExceptionally(exception);
-                }
-            });
-        } catch (RejectedExecutionException exception) {
-            result.completeExceptionally(exception);
-        }
-        return result;
+        return AsyncCalls.submit(this.executor, () -> this.sessionFactory.fromSession(query));
     }
 
     private <T> CompletableFuture<T> write(Function<Session, T> task) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        try {
-            this.executor.execute(() -> {
-                try {
-                    result.complete(attempt(task));
-                } catch (RuntimeException exception) {
-                    result.completeExceptionally(exception);
-                }
-            });
-        } catch (RejectedExecutionException exception) {
-            result.completeExceptionally(exception);
-        }
-        return result;
+        return AsyncCalls.submit(this.executor, () -> attempt(task));
     }
 
     private <T> T attempt(Function<Session, T> task) {

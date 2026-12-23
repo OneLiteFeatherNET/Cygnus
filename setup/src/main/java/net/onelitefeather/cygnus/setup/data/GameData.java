@@ -105,10 +105,10 @@ public class GameData extends InstanceSetupData {
         this.creekRouteSlots = new ArrayList<>();
         this.inventory = new MapDataOverviewInventory(player, this.gameMapBuilder, InventoryMode.GAME);
         this.survivorInventory = new SurvivorViewInventory(player, this.gameMapBuilder);
-        this.pageInventory = createPageInventory(player);
-        this.creekRouteInventory = createCreekRouteInventory(player);
+        this.pageInventory = createPageableInventory(player, "Page positions - ");
+        this.creekRouteInventory = createPageableInventory(player, "Creek routes - ");
         this.pagePoolSlots = new ArrayList<>();
-        this.pagePoolInventory = createPagePoolInventory(player);
+        this.pagePoolInventory = createPageableInventory(player, "Page pools - ");
         this.creekRoutePreview = new CreekRoutePreview(player, () -> this.gameMapBuilder.getCreekRoutes(),
                 () -> this.activeCreekRoute, () -> this.gameMapBuilder.getCreekSettings().routeLinkDistance());
         this.pagePreview = new PagePreview(player, this::activePagePoolPages);
@@ -117,41 +117,19 @@ public class GameData extends InstanceSetupData {
     }
 
     /**
-     * Creates the {@link PageableInventory} to display the creek routes of the map.
+     * Creates a {@link PageableInventory} with a decorated first and last row and no entries yet.
      *
      * @param player who owns the inventory
+     * @param title  the title in front of the page numbers
      * @return the created inventory
      */
-    private PageableInventory createCreekRouteInventory(Player player) {
+    private static PageableInventory createPageableInventory(Player player, String title) {
         InventoryLayout layout = InventoryLayout.fromType(InventoryType.CHEST_6_ROW);
         layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_1_ROW), SetupItems.DECORATION_PANE);
         layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_6_ROW), SetupItems.DECORATION_PANE);
         return PageableInventory.builder()
                 .titleData(TitleData.builder()
-                        .title(Component.text("Creek routes - "))
-                        .pageMapper(PageHeaderFormatter::format)
-                        .showPageNumbers(true)
-                        .build())
-                .player(player)
-                .slotRange(LayoutCalculator.quad(InventoryType.CHEST_1_ROW.getSize(), InventoryType.CHEST_5_ROW.getSize() - 1))
-                .layout(layout)
-                .values(new ArrayList<>())
-                .build();
-    }
-
-    /**
-     * Creates the {@link PageableInventory} to display the page pools of the map.
-     *
-     * @param player who owns the inventory
-     * @return the created inventory
-     */
-    private PageableInventory createPagePoolInventory(Player player) {
-        InventoryLayout layout = InventoryLayout.fromType(InventoryType.CHEST_6_ROW);
-        layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_1_ROW), SetupItems.DECORATION_PANE);
-        layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_6_ROW), SetupItems.DECORATION_PANE);
-        return PageableInventory.builder()
-                .titleData(TitleData.builder()
-                        .title(Component.text("Page pools - "))
+                        .title(Component.text(title))
                         .pageMapper(PageHeaderFormatter::format)
                         .showPageNumbers(true)
                         .build())
@@ -227,34 +205,6 @@ public class GameData extends InstanceSetupData {
         if (this.deleteCreekRoute(name)) {
             player.sendMessage(SetupMessages.getCreekRouteDeleted(name));
         }
-    }
-
-    /**
-     * Creates the [{@link PageableInventory} to display the given {@link PageResource}s.
-     *
-     * @param player who owns the inventory
-     * @return the created inventory
-     */
-    private PageableInventory createPageInventory(Player player) {
-        InventoryLayout layout = InventoryLayout.fromType(InventoryType.CHEST_6_ROW);
-        layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_1_ROW), SetupItems.DECORATION_PANE);
-        layout.setItems(LayoutCalculator.fillRow(InventoryType.CHEST_6_ROW), SetupItems.DECORATION_PANE);
-
-        return PageableInventory
-                .builder()
-                .titleData(
-                        TitleData
-                                .builder()
-                                .title(Component.text("Page positions - "))
-                                .pageMapper(PageHeaderFormatter::format)
-                                .showPageNumbers(true)
-                                .build()
-                )
-                .player(player)
-                .slotRange(LayoutCalculator.quad(InventoryType.CHEST_1_ROW.getSize(), InventoryType.CHEST_5_ROW.getSize() - 1))
-                .layout(layout)
-                .values(new ArrayList<>())
-                .build();
     }
 
     /**
@@ -609,20 +559,6 @@ public class GameData extends InstanceSetupData {
             case PAGE -> {
             }
         }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void updateTitle() {
-        if (getMapBuilder().getName().equalsIgnoreCase("Map")) {
-            this.title = null;
-            super.updateTitle();
-            return;
-        }
-        this.title = Component.text("Map: ").append(Component.text(getMapBuilder().getName(), MapDataCategory.NAME.getColor()));
-        super.updateTitle();
     }
 
     /**

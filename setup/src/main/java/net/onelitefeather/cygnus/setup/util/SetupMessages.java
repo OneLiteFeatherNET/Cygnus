@@ -24,9 +24,7 @@ import java.util.Locale;
 public final class SetupMessages {
 
     public static final Component EMPTY_NAME;
-    public static final Component MISSING_MAP_SELECTION;
 
-    public static final Component DISABLED_PAGE_MODE;
     public static final Component SPACE_SEPARATOR;
     public static final Component NO_SPACE_SEPARATOR;
     public static final Component TELEPORT_CLICK;
@@ -82,12 +80,6 @@ public final class SetupMessages {
                 .append(Component.space())
                 .append(Component.text("delete", NamedTextColor.RED));
         EMPTY_NAME = Messages.withPrefix(Component.text("An empty name is not allowed", NamedTextColor.RED));
-        MISSING_MAP_SELECTION = Messages.withPrefix(
-                Component.text("Please select a map to setup and try the command again", NamedTextColor.RED)
-        );
-        DISABLED_PAGE_MODE = Messages.withPrefix(
-                Component.text("The page mode is now disabled", NamedTextColor.RED)
-        );
         PAGE_MODE_ENABLED = Messages.withPrefix(
                 Component.text("The page mode has been", NamedTextColor.GRAY)
                         .append(Component.space())

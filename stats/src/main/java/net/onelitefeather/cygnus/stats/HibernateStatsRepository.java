@@ -27,7 +27,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
@@ -147,21 +146,7 @@ public final class HibernateStatsRepository implements StatsRepository {
      */
     @Override
     public CompletableFuture<Map<UUID, YearStatsView>> saveRound(FinishedRound round) {
-        CompletableFuture<Map<UUID, YearStatsView>> result = new CompletableFuture<>();
-        try {
-            this.executor.execute(() -> {
-                try {
-                    result.complete(write(round));
-                } catch (RuntimeException exception) {
-                    fail(round, exception);
-                    result.completeExceptionally(exception);
-                }
-            });
-        } catch (RejectedExecutionException exception) {
-            fail(round, exception);
-            result.completeExceptionally(exception);
-        }
-        return result;
+        return AsyncCalls.submit(this.executor, () -> write(round), exception -> fail(round, exception));
     }
 
     private Map<UUID, YearStatsView> write(FinishedRound round) {
@@ -254,19 +239,7 @@ public final class HibernateStatsRepository implements StatsRepository {
     }
 
     private <T> CompletableFuture<T> read(Function<Session, T> query) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        try {
-            this.executor.execute(() -> {
-                try {
-                    result.complete(this.sessionFactory.fromSession(query));
-                } catch (RuntimeException exception) {
-                    result.completeExceptionally(exception);
-                }
-            });
-        } catch (RejectedExecutionException exception) {
-            result.completeExceptionally(exception);
-        }
-        return result;
+        return AsyncCalls.submit(this.executor, () -> this.sessionFactory.fromSession(query));
     }
 
     private void fail(FinishedRound round, RuntimeException exception) {
