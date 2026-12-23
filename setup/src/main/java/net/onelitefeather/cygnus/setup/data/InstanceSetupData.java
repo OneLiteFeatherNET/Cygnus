@@ -39,7 +39,6 @@ public abstract class InstanceSetupData implements SetupData {
     protected @Nullable InstanceContainer instance;
     protected @Nullable FalcoAnvilLoader chunkLoader;
     protected BossBar bossBar;
-    protected @Nullable Component title;
 
     /**
      * Creates a new setup data container.
@@ -55,14 +54,15 @@ public abstract class InstanceSetupData implements SetupData {
     }
 
     /**
-     * Updates the boss bar title.
+     * Updates the boss bar title to the map's name.
      *
-     * <p>If no title is set, a fallback title is used.</p>
+     * <p>If the map still has its default name, a fallback title is used.</p>
      */
     public void updateTitle() {
-        if (this.title == null) {
-            this.title = Component.text("Please set a title", NamedTextColor.RED);
-        }
+        String name = getMapBuilder().getName();
+        Component title = name.equalsIgnoreCase("Map")
+                ? Component.text("Please set a title", NamedTextColor.RED)
+                : Component.text("Map: ").append(Component.text(name, MapDataCategory.NAME.getColor()));
         this.bossBar.name(title);
     }
 
