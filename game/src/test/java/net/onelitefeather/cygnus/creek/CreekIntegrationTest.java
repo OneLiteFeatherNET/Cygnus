@@ -474,9 +474,9 @@ class CreekIntegrationTest extends CygnusPlayerTestBase {
     }
 
     @Test
-    @DisplayName("A hunt that runs out of time ends")
+    @DisplayName("A hunt that runs out of time ends once nobody looks at him")
     void timeoutEndsTheHunt(Env env) {
-        Player survivor = env.createConnection().connect(instance, new Pos(0, 40, 0, 0, 0));
+        Player survivor = env.createConnection().connect(instance, new Pos(0, 40, 0, 180, 0));
         CreakingBody body = CreakingBody.spawn(instance, new Pos(0, 40, 20));
         RecordingWitness witness = new RecordingWitness();
         Creek creek = creek(body, CreekConfig.DEFAULT, new HuntState(survivor.getUuid(), 500L), witness);
