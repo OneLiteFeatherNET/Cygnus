@@ -655,156 +655,144 @@ public class GameData extends InstanceSetupData {
      */
     @Override
     public void handleItemInteraction(Player player, byte tagValue) {
-        if (SetupItemId.PAGE == tagValue) {
-            swapPageMode();
-            if (hasPageMode()) {
-                player.sendMessage(SetupMessages.PAGE_MODE_ENABLED);
-                player.sendMessage(SetupMessages.getModeInform("page"));
-                player.sendMessage(SetupMessages.NO_ACTIVE_PAGE_POOL);
-                SetupItems.setPageItems(player);
-            } else {
-                player.sendMessage(SetupMessages.PAGE_MODE_DISABLED);
-                SetupItems.setGameLayout(player);
-            }
-            return;
+        switch (tagValue) {
+            case SetupItemId.PAGE -> this.togglePageMode(player);
+            case SetupItemId.LEAVE_PAGE -> this.leavePageMode(player);
+            case SetupItemId.PAGES -> this.openInventory(InventoryTarget.PAGE);
+            case SetupItemId.PAGE_POOL_NEW -> requestDialog(player, DialogTarget.PAGE_POOL_NAME);
+            case SetupItemId.PAGE_POOL_FINISH -> this.finishPagePool(player);
+            case SetupItemId.PAGE_POOLS -> this.openPagePools();
+            case SetupItemId.SURVIVOR -> this.toggleSurvivorMode(player);
+            case SetupItemId.LEAVE_MODE -> this.leaveSurvivorMode(player);
+            case SetupItemId.SPAWNS -> this.openInventory(InventoryTarget.SURVIVOR);
+            case SetupItemId.CREEK_ROUTES -> this.toggleCreekRouteMode(player);
+            case SetupItemId.CREEK_LEAVE -> this.leaveCreekRouteMode(player);
+            case SetupItemId.CREEK_NEW -> requestDialog(player, DialogTarget.CREEK_ROUTE_NAME);
+            case SetupItemId.CREEK_UNDO -> this.undoCreekPoint(player);
+            case SetupItemId.CREEK_LIST -> this.creekRouteInventory.open();
+            case SetupItemId.CREEK_FINISH -> this.finishCreekRoute(player);
+            case SetupItemId.CREEK_PAUSE -> this.requestCreekPauseDialog(player);
+            default -> super.handleItemInteraction(player, tagValue);
         }
-        if (SetupItemId.LEAVE_PAGE == tagValue) {
-            if (hasPageMode()) {
-                swapPageMode();
-            }
-            player.sendMessage(SetupMessages.PAGE_MODE_DISABLED);
-            SetupItems.setGameLayout(player);
-            return;
-        }
+    }
 
-        if (SetupItemId.SURVIVOR == tagValue) {
+    private static void requestDialog(Player player, DialogTarget target) {
+        EventDispatcher.call(new DialogRequestEvent(player, target));
+    }
+
+    private void togglePageMode(Player player) {
+        if (this.hasPageMode()) {
+            this.leavePageMode(player);
+            return;
+        }
+        this.swapPageMode();
+        player.sendMessage(SetupMessages.PAGE_MODE_ENABLED);
+        player.sendMessage(SetupMessages.getModeInform("page"));
+        player.sendMessage(SetupMessages.NO_ACTIVE_PAGE_POOL);
+        SetupItems.setPageItems(player);
+    }
+
+    private void leavePageMode(Player player) {
+        if (this.hasPageMode()) {
+            this.swapPageMode();
+        }
+        player.sendMessage(SetupMessages.PAGE_MODE_DISABLED);
+        SetupItems.setGameLayout(player);
+    }
+
+    private void finishPagePool(Player player) {
+        String pool = this.activePagePool;
+        if (pool != null && this.finishPagePool()) {
+            player.sendMessage(SetupMessages.getPagePoolFinished(pool));
+        }
+        SetupItems.setPageItems(player);
+    }
+
+    private void openPagePools() {
+        // Built when opened, so the page counts are current
+        this.refreshPagePools();
+        this.pagePoolInventory.open();
+    }
+
+    private void toggleSurvivorMode(Player player) {
+        if (this.hasSurvivorMode()) {
+            this.leaveSurvivorMode(player);
+            return;
+        }
+        this.swapSurvivorMode();
+        player.sendMessage(SetupMessages.SURVIVOR_MODE_ENABLED);
+        player.sendMessage(SetupMessages.getModeInform("survivor"));
+        SetupItems.setSurvivorSpawn(player);
+    }
+
+    private void leaveSurvivorMode(Player player) {
+        if (this.hasSurvivorMode()) {
             this.swapSurvivorMode();
-            if (hasSurvivorMode()) {
-                player.sendMessage(SetupMessages.SURVIVOR_MODE_ENABLED);
-                player.sendMessage(SetupMessages.getModeInform("survivor"));
-                SetupItems.setSurvivorSpawn(player);
-            } else {
-                player.sendMessage(SetupMessages.SURVIVOR_MODE_DISABLED);
-                SetupItems.setGameLayout(player);
-            }
+        }
+        player.sendMessage(SetupMessages.SURVIVOR_MODE_DISABLED);
+        SetupItems.setGameLayout(player);
+    }
+
+    private void toggleCreekRouteMode(Player player) {
+        if (this.hasCreekRouteMode()) {
+            this.leaveCreekRouteMode(player);
             return;
         }
-
-        if (SetupItemId.SPAWNS == tagValue) {
-            this.openInventory(InventoryTarget.SURVIVOR);
+        if (this.hasPageMode() || this.hasSurvivorMode()) {
+            player.sendMessage(SetupMessages.getModeInform(this.hasPageMode() ? "page" : "survivor"));
             return;
         }
+        this.swapCreekRouteMode();
+        player.sendMessage(SetupMessages.CREEK_MODE_ENABLED);
+        player.sendMessage(SetupMessages.getModeInform("creek route"));
+        SetupItems.setCreekRouteOverviewItems(player);
+        this.creekRoutePreview.show();
+    }
 
-        if (SetupItemId.LEAVE_MODE == tagValue) {
-            if (hasSurvivorMode()) {
-                this.swapSurvivorMode();
-            }
-            player.sendMessage(SetupMessages.SURVIVOR_MODE_DISABLED);
-            SetupItems.setGameLayout(player);
-            return;
-        }
-
-        if (SetupItemId.PAGES == tagValue) {
-            this.openInventory(InventoryTarget.PAGE);
-            return;
-        }
-
-        if (SetupItemId.PAGE_POOL_NEW == tagValue) {
-            EventDispatcher.call(new DialogRequestEvent(player, DialogTarget.PAGE_POOL_NAME));
-            return;
-        }
-
-        if (SetupItemId.PAGE_POOL_FINISH == tagValue) {
-            String pool = this.activePagePool;
-            if (pool != null && this.finishPagePool()) {
-                player.sendMessage(SetupMessages.getPagePoolFinished(pool));
-            }
-            SetupItems.setPageItems(player);
-            return;
-        }
-
-        if (SetupItemId.PAGE_POOLS == tagValue) {
-            // Built when opened, so the page counts are current
-            this.refreshPagePools();
-            this.pagePoolInventory.open();
-            return;
-        }
-
-        if (SetupItemId.CREEK_ROUTES == tagValue) {
-            if (!hasCreekRouteMode() && (hasPageMode() || hasSurvivorMode())) {
-                player.sendMessage(SetupMessages.getModeInform(hasPageMode() ? "page" : "survivor"));
-                return;
-            }
+    private void leaveCreekRouteMode(Player player) {
+        if (this.hasCreekRouteMode()) {
             this.swapCreekRouteMode();
-            if (hasCreekRouteMode()) {
-                player.sendMessage(SetupMessages.CREEK_MODE_ENABLED);
-                player.sendMessage(SetupMessages.getModeInform("creek route"));
-                SetupItems.setCreekRouteOverviewItems(player);
-                this.creekRoutePreview.show();
-            } else {
-                this.finishCreekRoute();
-                this.creekRoutePreview.hide();
-                player.sendMessage(SetupMessages.CREEK_MODE_DISABLED);
-                SetupItems.setGameLayout(player);
-            }
-            return;
         }
-        if (SetupItemId.CREEK_LEAVE == tagValue) {
-            if (hasCreekRouteMode()) {
-                this.swapCreekRouteMode();
-            }
-            this.finishCreekRoute();
-            this.creekRoutePreview.hide();
-            player.sendMessage(SetupMessages.CREEK_MODE_DISABLED);
-            SetupItems.setGameLayout(player);
-            return;
-        }
-        if (SetupItemId.CREEK_NEW == tagValue) {
-            EventDispatcher.call(new DialogRequestEvent(player, DialogTarget.CREEK_ROUTE_NAME));
-            return;
-        }
-        if (SetupItemId.CREEK_UNDO == tagValue) {
-            String activeRoute = this.activeCreekRoute;
-            if (activeRoute == null) {
-                player.sendMessage(SetupMessages.NO_ACTIVE_CREEK_ROUTE);
-            } else if (!this.removeLastCreekPoint()) {
-                player.sendMessage(SetupMessages.NO_CREEK_POINT_TO_REMOVE);
-            } else {
-                player.sendMessage(SetupMessages.getCreekPointRemoved(activeRoute, this.activeCreekPointCount()));
-            }
-            return;
-        }
-        if (SetupItemId.CREEK_LIST == tagValue) {
-            this.creekRouteInventory.open();
-            return;
-        }
-        if (SetupItemId.CREEK_FINISH == tagValue) {
-            String activeRoute = this.activeCreekRoute;
-            int pointCount = this.activeCreekPointCount();
-            if (activeRoute != null && this.finishCreekRoute()) {
-                player.sendMessage(SetupMessages.getCreekRouteFinished(activeRoute, pointCount));
-                if (pointCount < CreekRoute.MIN_POINTS) {
-                    player.sendMessage(SetupMessages.CREEK_ROUTE_NOT_USABLE);
-                }
-            }
-            SetupItems.setCreekRouteOverviewItems(player);
-            return;
-        }
-        if (SetupItemId.CREEK_PAUSE == tagValue) {
-            String activeRoute = this.activeCreekRoute;
-            if (activeRoute == null) {
-                player.sendMessage(SetupMessages.NO_ACTIVE_CREEK_ROUTE);
-                return;
-            }
-            List<CreekWaypoint> points = this.gameMapBuilder.getCreekRoutePoints(activeRoute);
-            int startMillis = points.isEmpty() ? 0 : points.getFirst().pauseMillis();
-            int endMillis = points.size() < CreekRoute.MIN_POINTS ? 0 : points.getLast().pauseMillis();
-            EventDispatcher.call(new DialogRequestEvent(player, DialogTarget.CREEK_ROUTE_PAUSE,
-                    new DialogContext.CreekPauseContext(activeRoute, startMillis, endMillis)));
-            return;
-        }
+        this.finishCreekRoute();
+        this.creekRoutePreview.hide();
+        player.sendMessage(SetupMessages.CREEK_MODE_DISABLED);
+        SetupItems.setGameLayout(player);
+    }
 
-        super.handleItemInteraction(player, tagValue);
+    private void undoCreekPoint(Player player) {
+        String activeRoute = this.activeCreekRoute;
+        if (activeRoute == null) {
+            player.sendMessage(SetupMessages.NO_ACTIVE_CREEK_ROUTE);
+        } else if (!this.removeLastCreekPoint()) {
+            player.sendMessage(SetupMessages.NO_CREEK_POINT_TO_REMOVE);
+        } else {
+            player.sendMessage(SetupMessages.getCreekPointRemoved(activeRoute, this.activeCreekPointCount()));
+        }
+    }
+
+    private void finishCreekRoute(Player player) {
+        String activeRoute = this.activeCreekRoute;
+        int pointCount = this.activeCreekPointCount();
+        if (activeRoute != null && this.finishCreekRoute()) {
+            player.sendMessage(SetupMessages.getCreekRouteFinished(activeRoute, pointCount));
+            if (pointCount < CreekRoute.MIN_POINTS) {
+                player.sendMessage(SetupMessages.CREEK_ROUTE_NOT_USABLE);
+            }
+        }
+        SetupItems.setCreekRouteOverviewItems(player);
+    }
+
+    private void requestCreekPauseDialog(Player player) {
+        String activeRoute = this.activeCreekRoute;
+        if (activeRoute == null) {
+            player.sendMessage(SetupMessages.NO_ACTIVE_CREEK_ROUTE);
+            return;
+        }
+        List<CreekWaypoint> points = this.gameMapBuilder.getCreekRoutePoints(activeRoute);
+        int startMillis = points.isEmpty() ? 0 : points.getFirst().pauseMillis();
+        int endMillis = points.size() < CreekRoute.MIN_POINTS ? 0 : points.getLast().pauseMillis();
+        EventDispatcher.call(new DialogRequestEvent(player, DialogTarget.CREEK_ROUTE_PAUSE,
+                new DialogContext.CreekPauseContext(activeRoute, startMillis, endMillis)));
     }
 
     /**
