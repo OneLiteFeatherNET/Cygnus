@@ -14,18 +14,9 @@ import java.util.UUID;
 /**
  * The creek on its rounds: it walks its routes, and every survivor can see it.
  * <p>
- * Come within {@link #SELECT_RADIUS} of it with nothing in between and it picks out whoever is
- * closest, stares at them for a second and a half and then freezes them or flings them away. While
- * it stares, its eyes light up and its heart beats every {@link #BEAT_MILLIS}. Duck behind a wall
- * during the stare and nothing happens. After that it simply walks on and leaves
- * everyone alone for {@link #SELECT_COOLDOWN_MILLIS}. Spot it from farther away and it stops and
- * looks back at you for a moment. At some waypoints it rests for a while, either because the route
- * says so or just by chance; whichever takes longer wins.
- * </p>
- * <p>
- * At the end of a route no other route links to, it may vanish instead of resting there, which
- * blinds anyone close by. It stays away for as long as it would have rested and then turns up
- * somewhere else on the map, so it does not keep pacing one stretch of routes all round.
+ * It stares at anyone who comes too close and then stuns them or flings them away, unless they get
+ * behind a wall in time. Spotted from afar, it only stops and looks back. At a dead end, or when it
+ * is stuck for good, it may vanish and turn up somewhere else.
  * </p>
  *
  * @author theEvilReaper
@@ -52,12 +43,20 @@ public final class PatrolState implements CreekState {
     /** How far it has to get to count as moving at all, in blocks. */
     static final double PROGRESS = 0.5D;
 
+    /** How often it may get stuck in the same place before it turns up somewhere else. */
+    static final int MAX_STUCK = 3;
+
+    /** How close together two places count as the same one to be stuck in, in blocks. */
+    static final double SAME_PLACE = 2.0D;
+
     private @Nullable RouteStep goal;
     private boolean watched;
     private long pausedUntil;
     private long restingUntil;
     private Pos progressAt = Pos.ZERO;
     private long progressSince;
+    private Pos stuckAt = Pos.ZERO;
+    private int stuckCount;
     private Set<UUID> shownTo = Set.of();
     private @Nullable UUID staring;
     private long stareUntil;
@@ -128,7 +127,15 @@ public final class PatrolState implements CreekState {
             }
         }
 
-        if (this.needsNewGoal(ctx, here)) {
+        if (this.goal != null && this.isStuck(ctx, here)) {
+            boolean forGood = this.countStuck(here) >= MAX_STUCK;
+            if (forGood && watcher.isEmpty()) return new VanishState(ctx.now());
+            // The route may offer the same point again, and without stopping first the body would
+            // stick to the way that just failed.
+            body.stop();
+            this.goal = null;
+        }
+        if (this.goal == null) {
             this.goal = ctx.route().next(here, _ -> true, ctx.random()).orElse(null);
             this.markProgress(ctx.now(), here);
         }
@@ -243,14 +250,23 @@ public final class PatrolState implements CreekState {
         return rest;
     }
 
-    private boolean needsNewGoal(CreekContext ctx, Pos here) {
-        RouteStep current = this.goal;
-        if (current == null || here.distance(current.target()) < ARRIVED) return true;
-        if (here.distance(this.progressAt) >= PROGRESS) {
-            this.markProgress(ctx.now(), here);
-            return false;
-        }
+    /**
+     * Tells whether the creek has hardly moved for too long.
+     */
+    private boolean isStuck(CreekContext ctx, Pos here) {
+        if (here.distance(this.progressAt) >= PROGRESS) this.markProgress(ctx.now(), here);
         return ctx.now() - this.progressSince >= ctx.config().stuckMillis();
+    }
+
+    /**
+     * Counts how often the creek got stuck in this place, starting over in a new one.
+     */
+    private int countStuck(Pos here) {
+        if (here.distance(this.stuckAt) > SAME_PLACE) {
+            this.stuckAt = here;
+            this.stuckCount = 0;
+        }
+        return ++this.stuckCount;
     }
 
     /**
