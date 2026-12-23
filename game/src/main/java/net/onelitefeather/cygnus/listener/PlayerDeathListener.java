@@ -8,6 +8,7 @@ import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.EventDispatcher;
 import net.minestom.server.event.player.PlayerDeathEvent;
+import net.minestom.server.instance.Instance;
 import net.onelitefeather.cygnus.common.Messages;
 import net.onelitefeather.cygnus.common.Tags;
 import net.onelitefeather.cygnus.common.config.GameConfig;
@@ -65,11 +66,14 @@ public final class PlayerDeathListener implements Consumer<PlayerDeathEvent> {
             this.slenderTeam.getPlayers().stream().findFirst()
                     .ifPresent(slender -> ((CygnusPlayer) slender).incrementKills());
 
-            if (player.getInstance() == null) return;
-            DeadPlayerMannequin mannequin = DeadPlayerMannequin.sleeping(player);
-            mannequin.setInstance(player.getInstance(), deathPos.add(0, 0.15, 0));
-            this.jumpscareManager.register(mannequin);
-            this.strike.strike(player.getInstance(), deathPos);
+            // Without an instance there is no place for a body, but the player still has to leave the round.
+            Instance instance = player.getInstance();
+            if (instance != null) {
+                DeadPlayerMannequin mannequin = DeadPlayerMannequin.sleeping(player);
+                mannequin.setInstance(instance, deathPos.add(0, 0.15, 0));
+                this.jumpscareManager.register(mannequin);
+                this.strike.strike(instance, deathPos);
+            }
         }
 
         event.setChatMessage(Messages.getDeathComponent(player));
@@ -82,7 +86,6 @@ public final class PlayerDeathListener implements Consumer<PlayerDeathEvent> {
         EventDispatcher.call(new SpectatorAddEvent(player));
         this.inventoryUpdater.apply();
         Phase currentPhase = this.phaseSupplier.get();
-        //TODO: Should be tested
         if (!(currentPhase instanceof GamePhase gamePhase) || !survivorTeam.isEmpty()) return;
         // Nobody is the slender while a survivor's takeover counts down; SlenderTakeover ends the
         // round itself once it finds nobody left to choose.
