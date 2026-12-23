@@ -119,7 +119,8 @@ public final class GameMapProvider extends AbstractMapProvider {
                 key, share, map.name(), weakened.fogColor(),
                 weakened.fogStartDistance(), weakened.fogEndDistance()
         );
-        return DimensionFactory.create(key, weakened);
+        // The light darkens by the same share, so it builds up along with fog and sky
+        return DimensionFactory.create(key, weakened, share);
     }
 
     /**
@@ -146,7 +147,7 @@ public final class GameMapProvider extends AbstractMapProvider {
                 "Registered dimension {} for map {}: fog {} from {} to {} blocks",
                 key, map.name(), atmosphere.fogColor(), atmosphere.fogStartDistance(), atmosphere.fogEndDistance()
         );
-        return DimensionFactory.create(key, atmosphere);
+        return DimensionFactory.create(key, atmosphere, DimensionFactory.FULL_HORROR_LIGHT);
     }
 
     /**
