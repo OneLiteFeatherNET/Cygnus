@@ -66,6 +66,19 @@ public record CreekContext(
     }
 
     /**
+     * Tells whether something the creek does to a survivor is over. While they look at the creek it
+     * goes on a little longer, so the creek does not disappear before their eyes.
+     *
+     * @param endsAt when the time is up, in milliseconds
+     * @param view   the survivor
+     * @return {@code true} once it is over
+     */
+    public boolean timeUp(long endsAt, SurvivorView view) {
+        if (this.now < endsAt) return false;
+        return !view.seesCreek() || this.now - endsAt >= CreekState.MAX_WATCHED_MILLIS;
+    }
+
+    /**
      * The ids of every survivor.
      *
      * @return the ids
