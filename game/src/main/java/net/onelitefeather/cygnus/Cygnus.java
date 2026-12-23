@@ -236,6 +236,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
             this.teamService = TeamService.of();
             Supplier<Set<Player>> survivors = () -> TeamHelper.survivorsOf(this.teamService);
             Supplier<@Nullable Player> slender = () -> TeamHelper.slenderOf(this.teamService);
+            Executor tick = task -> MinecraftServer.getSchedulerManager().scheduleNextTick(task);
             this.linearPhaseSeries = new TracedPhaseSeries<>("game", this.roundTracer);
             this.jumpscareManager = new JumpScareManager(tickSections);
             try (TraceStep ignored = startup.child("cygnus.startup.config")) {
@@ -249,11 +250,10 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
             MinecraftServer.getSchedulerManager().buildShutdownTask(statsRepository::close);
             PlayerStatsService playerStats = new PlayerStatsService(statsRepository, Clock.systemUTC(),
                     statsConfig.timeZone(), MinecraftServer.getConnectionManager(),
-                    task -> MinecraftServer.getSchedulerManager().scheduleNextTick(task));
+                    tick);
             // The single place that picks the pass storage: the same condition as the statistics, so a
             // missing database hides the feature for both. The repository shares the statistics' pool.
             SlenderPassRepository passes = statsRepository.slenderPasses(Clock.systemUTC());
-            Executor tick = task -> MinecraftServer.getSchedulerManager().scheduleNextTick(task);
             PassFeedback passFeedback = new ConnectionPassFeedback(MinecraftServer.getConnectionManager());
             PityCounter pityCounter = new PityCounter(passes, this.gameConfig.pass(), tick, passFeedback);
             this.monthlyQuota = new MonthlyQuota(passes, Clock.systemUTC(), LuckPermsSupport::monthlyQuota,
