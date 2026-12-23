@@ -3,6 +3,7 @@ package net.onelitefeather.cygnus.creek;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
+import net.minestom.server.instance.block.Block;
 import net.minestom.server.potion.PotionEffect;
 import net.minestom.testing.Env;
 import net.onelitefeather.cygnus.creek.consequence.CreekMarks;
@@ -31,6 +32,7 @@ import net.onelitefeather.cygnus.creek.tab.HuntedTabWitness;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.onelitefeather.cygnus.creek.world.CreekSight;
+import net.onelitefeather.cygnus.creek.world.RouteProvider;
 import net.onelitefeather.cygnus.creek.world.SpotFinder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,15 +73,24 @@ class CreekIntegrationTest extends CygnusPlayerTestBase {
         return creek(body, config, initial, witness, marks, _ -> false, CreekMood.NORMAL);
     }
 
+    private static Creek creek(CreekBody body, RouteProvider route, CreekConfig config, CreekState initial) {
+        return creek(body, route, config, initial, CreekWitness.NONE, CreekMarks.NONE, _ -> false, CreekMood.NORMAL);
+    }
+
     private static Creek creek(CreekBody body, CreekConfig config, CreekState initial, CreekWitness witness,
                                CreekMarks marks, CatchTrick stareTrick, CreekMood mood) {
+        return creek(body, Contexts.route(), config, initial, witness, marks, stareTrick, mood);
+    }
+
+    private static Creek creek(CreekBody body, RouteProvider route, CreekConfig config, CreekState initial,
+                               CreekWitness witness, CreekMarks marks, CatchTrick stareTrick, CreekMood mood) {
         CreekSight sight = new CreekSight(CreekSettings.DEFAULT.sightRange(), config.sight().viewAngle());
         // nextBoolean() is true for -1, so a selection always ends in the stun.
         PatrolHelper patrol = new PatrolHelper(() -> -1L);
         CreekRound round = new CreekRound(sight, new SpotFinder(CreekSettings.DEFAULT.sightRange(), Optional::of), _ -> {}, marks,
                 stareTrick, DECOYS, witness, patrol, new StalkSounds(new Random(3)), config, CreekSettings.DEFAULT, new Random(3),
                 HuntCooldowns.none(), () -> new CreekTuning(config, Calm.NONE, mood));
-        return new Creek(body, Contexts.route(), round, initial);
+        return new Creek(body, route, round, initial);
     }
 
     /** Writes down what the creek reports. */
@@ -366,6 +377,42 @@ class CreekIntegrationTest extends CygnusPlayerTestBase {
 
         assertFalse(body.isVisibleTo(haunted.getUuid()));
         assertTrue(body.isVisibleTo(other.getUuid()));
+    }
+
+    @Test
+    @DisplayName("Once the way to the only point is free again, the patrolling creek walks on")
+    void patrolWalksOnOnceTheWayIsFree(Env env) {
+        Player survivor = env.createConnection().connect(instance, new Pos(0, 40, -40, 180, 0));
+        this.wallsAround(Block.STONE);
+        CreakingBody body = CreakingBody.spawn(instance, new Pos(0.5, 40, 0.5));
+        Pos goal = new Pos(12.5, 40, 0.5);
+        Creek creek = creek(body, Contexts.route(goal), CreekConfig.DEFAULT, new PatrolState());
+
+        this.walk(env, creek, survivor, 0L, 2000L);
+        this.wallsAround(Block.AIR);
+        this.walk(env, creek, survivor, 2000L, 15_000L);
+
+        assertTrue(body.position().distance(goal) < 2.0D, "he stands at " + body.position());
+    }
+
+    /** Runs the creek every second tick, like the round does. */
+    private void walk(Env env, Creek creek, Player survivor, long from, long to) {
+        for (long now = from; now < to; now += 100L) {
+            creek.tick(survivors(survivor), now);
+            env.tick();
+            env.tick();
+        }
+    }
+
+    private void wallsAround(Block block) {
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                if (Math.abs(x) != 2 && Math.abs(z) != 2) continue;
+                for (int y = 40; y < 45; y++) {
+                    instance.setBlock(x, y, z, block);
+                }
+            }
+        }
     }
 
     @Test

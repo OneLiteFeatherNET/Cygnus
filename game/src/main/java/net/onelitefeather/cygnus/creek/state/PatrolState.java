@@ -14,18 +14,9 @@ import java.util.UUID;
 /**
  * The creek on its rounds: it walks its routes, and every survivor can see it.
  * <p>
- * Come within {@link #SELECT_RADIUS} of it with nothing in between and it picks out whoever is
- * closest, stares at them for a second and a half and then freezes them or flings them away. While
- * it stares, its eyes light up and its heart beats every {@link #BEAT_MILLIS}. Duck behind a wall
- * during the stare and nothing happens. After that it simply walks on and leaves
- * everyone alone for {@link #SELECT_COOLDOWN_MILLIS}. Spot it from farther away and it stops and
- * looks back at you for a moment. At some waypoints it rests for a while, either because the route
- * says so or just by chance; whichever takes longer wins.
- * </p>
- * <p>
- * At the end of a route no other route links to, it may vanish instead of resting there, which
- * blinds anyone close by. It stays away for as long as it would have rested and then turns up
- * somewhere else on the map, so it does not keep pacing one stretch of routes all round.
+ * It stares at anyone who comes too close and then stuns them or flings them away, unless they get
+ * behind a wall in time. Spotted from afar, it only stops and looks back. At a dead end, or when it
+ * is stuck for good, it may vanish and turn up somewhere else.
  * </p>
  *
  * @author theEvilReaper
@@ -34,17 +25,8 @@ import java.util.UUID;
  */
 public final class PatrolState implements CreekState {
 
-    /** How close a survivor has to come before the creek picks them out, in blocks. */
-    static final double SELECT_RADIUS = 4.0D;
-
     /** How long it stares at the chosen survivor before anything happens, in milliseconds. */
     public static final long STARE_MILLIS = 1500L;
-
-    /** How long between two heartbeats during the stare, in milliseconds. */
-    static final long BEAT_MILLIS = 500L;
-
-    /** How long it leaves everyone alone after picking someone out, in milliseconds. */
-    static final long SELECT_COOLDOWN_MILLIS = 10_000L;
 
     /** How close counts as having reached a waypoint, in blocks. */
     static final double ARRIVED = 2.0D;
@@ -52,25 +34,29 @@ public final class PatrolState implements CreekState {
     /** How far it has to get to count as moving at all, in blocks. */
     static final double PROGRESS = 0.5D;
 
+    /** How often it may get stuck in the same place before it turns up somewhere else. */
+    static final int MAX_STUCK = 3;
+
+    /** How close together two places count as the same one to be stuck in, in blocks. */
+    static final double SAME_PLACE = 2.0D;
+
+    private final Stare stare = new Stare();
     private @Nullable RouteStep goal;
     private boolean watched;
     private long pausedUntil;
     private long restingUntil;
     private Pos progressAt = Pos.ZERO;
     private long progressSince;
+    private Pos stuckAt = Pos.ZERO;
+    private int stuckCount;
     private Set<UUID> shownTo = Set.of();
-    private @Nullable UUID staring;
-    private long stareUntil;
-    private int nextBeat;
-    private long selectAllowedAt;
-
     /**
      * Tells who the creek is staring at right now.
      *
      * @return the survivor's id, or empty while it stares at nobody
      */
     public Optional<UUID> staring() {
-        return Optional.ofNullable(this.staring);
+        return this.stare.target();
     }
 
     /**
@@ -79,7 +65,7 @@ public final class PatrolState implements CreekState {
      * @return the time in milliseconds
      */
     public long selectAllowedAt() {
-        return this.selectAllowedAt;
+        return this.stare.allowedAt();
     }
 
     @Override
@@ -93,120 +79,96 @@ public final class PatrolState implements CreekState {
 
     @Override
     public CreekState tick(CreekContext ctx) {
-        CreekConfig config = ctx.config();
         CreekBody body = ctx.body();
         Pos here = body.position();
         this.showToSurvivors(ctx);
 
-        if (this.stare(ctx)) return this;
-        if (ctx.now() >= this.selectAllowedAt && this.select(ctx, here)) return this;
+        if (this.isStaring(ctx, here) || this.isLookingBack(ctx)) return this;
 
-        Optional<SurvivorView> watcher = ctx.survivors().stream().filter(SurvivorView::seesCreek).findFirst();
-        if (watcher.isEmpty()) {
-            this.watched = false;
-        } else if (this.pause(ctx, watcher.get())) {
-            return this;
-        }
-
-        if (ctx.now() < this.restingUntil) {
-            body.stop();
-            return this;
-        }
-        RouteStep reached = this.goal;
-        if (reached != null && here.distance(reached.target()) < ARRIVED) {
-            this.goal = null;
-            if (reached.deadEnd() && ctx.random().nextDouble() < ctx.tuning().deadEndVanishChance()) {
+        RouteStep reached = this.takeReached(here);
+        if (reached != null) {
+            if (this.vanishesAt(ctx, reached)) {
                 ctx.actions().vanished(here);
                 // Gone for as long as it would have rested here, then back somewhere else.
                 return new VanishState(ctx.now() + reached.pauseMillis());
             }
-            long rest = this.restMillis(ctx, reached);
-            if (rest > 0) {
-                this.restingUntil = ctx.now() + rest;
-                body.stop();
-                return this;
-            }
+            this.restingUntil = ctx.now() + this.restMillis(ctx, reached);
+        }
+        if (ctx.now() < this.restingUntil) {
+            body.stop();
+            return this;
         }
 
-        if (this.needsNewGoal(ctx, here)) {
+        if (this.goal != null && this.isStuck(ctx, here)) {
+            boolean forGood = this.countStuck(here) >= MAX_STUCK;
+            if (forGood && !this.watched) return new VanishState(ctx.now());
+            // The route may offer the same point again, and without stopping first the body would
+            // stick to the way that just failed.
+            body.stop();
+            this.goal = null;
+        }
+        this.walk(ctx, here);
+        return this;
+    }
+
+    /**
+     * Runs the stare, which goes before everything else.
+     *
+     * @return {@code true} while it stares at someone
+     */
+    private boolean isStaring(CreekContext ctx, Pos here) {
+        Stare.Step step = this.stare.tick(ctx);
+        if (step == Stare.Step.NONE) return false;
+        // Standing still on purpose is not being stuck.
+        this.markProgress(ctx.now(), here);
+        if (step == Stare.Step.STARING) return true;
+        // They are most likely still looking at it. Walk on rather than stop again to look back.
+        this.watched = true;
+        return false;
+    }
+
+    /**
+     * Remembers whether anyone sees the creek, and lets it look back at them at first.
+     *
+     * @return {@code true} while it is looking back
+     */
+    private boolean isLookingBack(CreekContext ctx) {
+        Optional<SurvivorView> watcher = ctx.survivors().stream().filter(SurvivorView::seesCreek).findFirst();
+        if (watcher.isPresent()) return this.pause(ctx, watcher.get());
+        this.watched = false;
+        return false;
+    }
+
+    /**
+     * Gives up the goal once the creek is there.
+     *
+     * @return the point it reached, or {@code null} if it is still on its way
+     */
+    private @Nullable RouteStep takeReached(Pos here) {
+        RouteStep current = this.goal;
+        if (current == null || here.distance(current.target()) >= ARRIVED) return null;
+        this.goal = null;
+        return current;
+    }
+
+    private boolean vanishesAt(CreekContext ctx, RouteStep reached) {
+        return reached.deadEnd() && ctx.random().nextDouble() < ctx.tuning().deadEndVanishChance();
+    }
+
+    /**
+     * Walks on towards the goal, or to the next point of the route if there is none.
+     */
+    private void walk(CreekContext ctx, Pos here) {
+        if (this.goal == null) {
             this.goal = ctx.route().next(here, _ -> true, ctx.random()).orElse(null);
             this.markProgress(ctx.now(), here);
         }
         RouteStep next = this.goal;
         if (next == null) {
-            body.stop();
-            return this;
+            ctx.body().stop();
+        } else {
+            ctx.body().moveTo(next.target(), ctx.config().wander().speed());
         }
-        body.moveTo(next.target(), config.wander().speed());
-        return this;
-    }
-
-    /**
-     * Keeps staring at the chosen survivor, with a heartbeat every {@link #BEAT_MILLIS}. Once the
-     * stare is over, the consequence hits them.
-     *
-     * @return {@code true} while the stare lasts
-     */
-    private boolean stare(CreekContext ctx) {
-        UUID target = this.staring;
-        if (target == null) return false;
-        CreekBody body = ctx.body();
-        Optional<SurvivorView> view = ctx.survivor(target);
-        if (view.isEmpty() || !view.get().inSight()) {
-            // They left or ducked behind a wall before the stare was over: nothing happens, and no
-            // cooldown starts. Anyone still in sight may be picked out right away.
-            this.staring = null;
-            body.setAggressive(false);
-            if (view.isPresent()) ctx.actions().stareBroken(target);
-            return false;
-        }
-        if (ctx.now() < this.stareUntil) {
-            body.stop();
-            body.lookAt(view.get().eyes());
-            long startedAt = this.stareUntil - STARE_MILLIS;
-            if (ctx.now() >= startedAt + this.nextBeat * BEAT_MILLIS) {
-                ctx.actions().stareBeat(target, this.nextBeat);
-                this.nextBeat++;
-            }
-            return true;
-        }
-        this.staring = null;
-        body.setAggressive(false);
-        this.selectAllowedAt = ctx.now() + SELECT_COOLDOWN_MILLIS;
-        // They are most likely still looking at it. Walk on rather than stop again to look back.
-        this.watched = true;
-        this.markProgress(ctx.now(), body.position());
-        ctx.actions().selected(target);
-        return false;
-    }
-
-    /**
-     * Picks out the closest survivor within {@link #SELECT_RADIUS} with nothing in between and
-     * starts staring at them, with its eyes lit.
-     *
-     * @return {@code true} if someone was picked out
-     */
-    private boolean select(CreekContext ctx, Pos here) {
-        SurvivorView nearest = null;
-        double best = SELECT_RADIUS;
-        for (SurvivorView view : ctx.survivors()) {
-            if (!view.inSight() || view.spared()) continue;
-            double distance = view.position().distance(here);
-            if (distance <= best) {
-                best = distance;
-                nearest = view;
-            }
-        }
-        if (nearest == null) return false;
-        this.staring = nearest.id();
-        this.stareUntil = ctx.now() + STARE_MILLIS;
-        ctx.body().stop();
-        ctx.body().lookAt(nearest.eyes());
-        ctx.body().setAggressive(true);
-        ctx.actions().stareBeat(nearest.id(), 0);
-        this.nextBeat = 1;
-        this.markProgress(ctx.now(), here);
-        return true;
     }
 
     /**
@@ -243,14 +205,23 @@ public final class PatrolState implements CreekState {
         return rest;
     }
 
-    private boolean needsNewGoal(CreekContext ctx, Pos here) {
-        RouteStep current = this.goal;
-        if (current == null || here.distance(current.target()) < ARRIVED) return true;
-        if (here.distance(this.progressAt) >= PROGRESS) {
-            this.markProgress(ctx.now(), here);
-            return false;
-        }
+    /**
+     * Tells whether the creek has hardly moved for too long.
+     */
+    private boolean isStuck(CreekContext ctx, Pos here) {
+        if (here.distance(this.progressAt) >= PROGRESS) this.markProgress(ctx.now(), here);
         return ctx.now() - this.progressSince >= ctx.config().stuckMillis();
+    }
+
+    /**
+     * Counts how often the creek got stuck in this place, starting over in a new one.
+     */
+    private int countStuck(Pos here) {
+        if (here.distance(this.stuckAt) > SAME_PLACE) {
+            this.stuckAt = here;
+            this.stuckCount = 0;
+        }
+        return ++this.stuckCount;
     }
 
     /**

@@ -12,16 +12,12 @@ import java.util.random.RandomGenerator;
 /**
  * Walks the creek along the routes of a map.
  * <p>
- * It remembers the route, the point and the direction. At the end of a route it picks at random
- * between turning around and any route linked to that end. Where another route begins or ends in
- * the middle of this one, it picks between walking on and turning onto that route. If the creek
- * ends up far from its last point, after a teleport for example, it joins back in at the nearest
- * point. Each step brings the pause of its point along, except for an end the creek is just leaving
- * or a point it just stepped over to from another route.
+ * At a linked end or a crossing it picks at random where to go on. If the creek ends up far from
+ * its last point, after a teleport for example, it joins back in at the nearest one.
  * </p>
  * <p>
- * Because it remembers where its creek is, every creek needs a walker of its own. The
- * {@link CreekPaths} behind it can be shared.
+ * It remembers where its creek is, so every creek needs a walker of its own. The {@link CreekPaths}
+ * behind it can be shared.
  * </p>
  *
  * @author theEvilReaper
