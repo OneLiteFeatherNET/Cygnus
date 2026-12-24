@@ -33,7 +33,6 @@ class SetupPlayerTest {
 
         SetupPlayer setupPlayer = assertInstanceOf(SetupPlayer.class, player);
         assertNull(setupPlayer.getSurvivorToDelete());
-        assertNull(setupPlayer.getPageToDelete());
 
         env.destroyInstance(instance, true);
     }

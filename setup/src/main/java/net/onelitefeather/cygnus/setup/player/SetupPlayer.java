@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 public final class SetupPlayer extends InstanceSwitchChunkPlayer {
 
     private @Nullable Point survivorToDelete;
-    private @Nullable Point pageToDelete;
     private @Nullable PageResource pageResource;
 
     /**
@@ -38,15 +37,6 @@ public final class SetupPlayer extends InstanceSwitchChunkPlayer {
     }
 
     /**
-     * Marks a page for deletion.
-     *
-     * @param page position to delete
-     */
-    public void setPageToDelete(@Nullable Point page) {
-        this.pageToDelete = page;
-    }
-
-    /**
      * Sets the page resource which should be used deleted.
      *
      * @param pageResource the page resource to set
@@ -62,15 +52,6 @@ public final class SetupPlayer extends InstanceSwitchChunkPlayer {
      */
     public @Nullable Point getSurvivorToDelete() {
         return survivorToDelete;
-    }
-
-    /**
-     * Returns the page marked for deletion.
-     *
-     * @return selected page position or {@code null}
-     */
-    public @Nullable Point getPageToDelete() {
-        return pageToDelete;
     }
 
     /**
