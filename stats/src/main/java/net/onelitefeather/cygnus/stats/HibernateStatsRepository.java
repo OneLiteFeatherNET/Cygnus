@@ -8,7 +8,9 @@ import org.hibernate.StaleStateException;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
-import org.hibernate.cfg.AvailableSettings;
+import org.hibernate.cfg.JdbcSettings;
+import org.hibernate.cfg.MappingSettings;
+import org.hibernate.cfg.SchemaToolingSettings;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,21 +33,23 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 /**
- * Stores finished rounds through Hibernate.
+ * Stores finished rounds through Hibernate, against a schema Flyway owns and Hibernate only validates.
  * <p>
- * A round is one transaction: the round rows are inserted and every participant's year row is loaded
- * or created and merged. The write runs on the injected executor, so the tick thread only queues it.
- * Several Cygnus servers write to one database, so two rounds can touch the same year row at once. The
- * {@code version} column turns a lost race into an {@link OptimisticLockException}, a year row another
- * server created first into a unique-key violation; both roll the transaction back and it is tried again,
- * up to {@value #MAX_ATTEMPTS} times. The round rows themselves cannot collide, every round id is unique.
- * The last known name of every participant is upserted in the same transaction, and the merged year rows
- * are copied into views before the commit that the future hands out afterwards.
+ * Saving a round takes one transaction with these steps.
+ * </p>
+ * <ul>
+ *     <li>one row per participant is inserted</li>
+ *     <li>the year row of every participant is created or merged</li>
+ *     <li>the last known name of every participant is stored</li>
+ * </ul>
+ * <p>
+ * Several Cygnus servers share one database, so two rounds can change the same year row at once. The
+ * loser gets an {@link OptimisticLockException}, or a unique-key violation if the row was just created.
+ * Its transaction is rolled back and tried again, up to {@value #MAX_ATTEMPTS} attempts in total.
  * </p>
  * <p>
- * A write that still fails is logged with the round id and counted in the failure metric; it never
- * throws into the caller, the returned future completes exceptionally instead. The reads run on the same
- * executor and fail their future without a log line, the caller decides what to tell the player. Hibernate runs with {@code hbm2ddl.auto=validate} against a schema Flyway owns.
+ * Rounds and reads run on the injected executor and report errors through their future. Only a round
+ * that could not be saved is also logged and counted. {@link #deleteByPlayer(UUID)} blocks the calling thread instead.
  * </p>
  *
  * @author TheMeinerLP
@@ -54,7 +58,7 @@ import java.util.function.Function;
  */
 public final class HibernateStatsRepository implements StatsRepository {
 
-    /** How often a round write is tried before it counts as failed. */
+    /** How often saving a round is tried before it counts as failed. */
     public static final int MAX_ATTEMPTS = 3;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(HibernateStatsRepository.class);
@@ -70,8 +74,8 @@ public final class HibernateStatsRepository implements StatsRepository {
      * Creates the repository.
      *
      * @param sessionFactory the Hibernate session factory, closed with the repository
-     * @param executor       runs the writes; an {@link ExecutorService} is drained on {@link #close()}
-     * @param metrics        counts failed writes
+     * @param executor       saves the rounds and runs the reads; an {@link ExecutorService} is drained on {@link #close()}
+     * @param metrics        counts the rounds that could not be saved
      * @param afterClose     runs after the session factory closed, to release the connection pool
      */
     public HibernateStatsRepository(SessionFactory sessionFactory, Executor executor, StatsMetrics metrics,
@@ -83,6 +87,10 @@ public final class HibernateStatsRepository implements StatsRepository {
     /**
      * Creates the repository with a hook the tests use to play the other server.
      *
+     * @param sessionFactory      the Hibernate session factory, closed with the repository
+     * @param executor            saves the rounds and runs the reads
+     * @param metrics             counts the rounds that could not be saved
+     * @param afterClose          runs after the session factory closed, to release the connection pool
      * @param afterYearRowsLoaded runs in every attempt after the year rows were read and before the commit
      */
     HibernateStatsRepository(SessionFactory sessionFactory, Executor executor, StatsMetrics metrics,
@@ -95,8 +103,8 @@ public final class HibernateStatsRepository implements StatsRepository {
     }
 
     /**
-     * Builds the session factory on a data source. The schema is validated, never changed: a missing
-     * migration fails here, at startup, and not at the first write.
+     * Builds the session factory on a data source. The schema is only validated and never changed,
+     * so a missing migration already fails here at startup and not when the first round is saved.
      *
      * @param dataSource the pool, already migrated by Flyway
      * @return the session factory
@@ -115,11 +123,11 @@ public final class HibernateStatsRepository implements StatsRepository {
     public static SessionFactory buildSessionFactory(DataSource dataSource, @Nullable String schema) {
         StandardServiceRegistryBuilder builder = new StandardServiceRegistryBuilder();
         if (schema != null) {
-            builder.applySetting(AvailableSettings.DEFAULT_SCHEMA, schema);
+            builder.applySetting(MappingSettings.DEFAULT_SCHEMA, schema);
         }
         StandardServiceRegistry registry = builder
-                .applySetting(AvailableSettings.JAKARTA_NON_JTA_DATASOURCE, dataSource)
-                .applySetting(AvailableSettings.HBM2DDL_AUTO, "validate")
+                .applySetting(JdbcSettings.JAKARTA_NON_JTA_DATASOURCE, dataSource)
+                .applySetting(SchemaToolingSettings.HBM2DDL_AUTO, "validate")
                 .build();
         try {
             return new MetadataSources(registry)
@@ -137,18 +145,24 @@ public final class HibernateStatsRepository implements StatsRepository {
     }
 
     /**
-     * Queues the write on the executor and returns at once.
+     * Queues the round on the executor and returns at once.
      *
      * @param round the finished round
-     * @return completes after the commit with the merged year row of every participant; a write that
-     * still failed after the retries, or that the executor refused, completes it exceptionally after it
-     * was logged and counted
+     * @return completes after the commit with the merged year row of every participant. If the round could
+     * not be saved after all attempts, or the executor refused it, the failure is logged and counted and
+     * the future completes exceptionally
      */
     @Override
     public CompletableFuture<Map<UUID, YearStatsView>> saveRound(FinishedRound round) {
         return AsyncCalls.submit(this.executor, () -> write(round), exception -> fail(round, exception));
     }
 
+    /**
+     * Saves the round and tries again after a conflict with another transaction.
+     *
+     * @param round the finished round
+     * @return the merged year row of every participant
+     */
     private Map<UUID, YearStatsView> write(FinishedRound round) {
         for (int attempt = 1; ; attempt++) {
             try {
@@ -163,6 +177,13 @@ public final class HibernateStatsRepository implements StatsRepository {
         }
     }
 
+    /**
+     * Inserts the round rows and merges the year rows and names, all in the transaction of the session.
+     *
+     * @param session the session with the open transaction
+     * @param round   the finished round
+     * @return the merged year row of every participant
+     */
     private Map<UUID, YearStatsView> mergeRound(Session session, FinishedRound round) {
         round.players().forEach(stats -> session.persist(new PlayerRoundStats(round, stats)));
         List<PlayerYearStats> years = new ArrayList<>();
@@ -238,18 +259,34 @@ public final class HibernateStatsRepository implements StatsRepository {
                 .getResultList());
     }
 
+    /**
+     * Runs a query in its own session on the executor.
+     *
+     * @param query the query to run
+     * @param <T>   the type of the result
+     * @return the result; exceptionally when the query failed
+     */
     private <T> CompletableFuture<T> read(Function<Session, T> query) {
         return AsyncCalls.submit(this.executor, () -> this.sessionFactory.fromSession(query));
     }
 
+    /**
+     * Logs and counts a round that could not be written.
+     *
+     * @param round     the round that is lost
+     * @param exception the reason
+     */
     private void fail(FinishedRound round, RuntimeException exception) {
         LOGGER.error("Writing the statistics of round {} failed", round.roundId(), exception);
         this.metrics.writeFailed();
     }
 
     /**
-     * Tells whether another server won the race: an optimistic lock failure or a unique-key violation
-     * anywhere in the cause chain.
+     * Tells whether a transaction failed because of a conflict with another one. That is the case for an
+     * optimistic lock failure or a constraint violation anywhere in the cause chain.
+     *
+     * @param exception the exception the transaction failed with
+     * @return {@code true} if another attempt is worth it
      */
     static boolean conflict(Throwable exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
@@ -263,6 +300,7 @@ public final class HibernateStatsRepository implements StatsRepository {
 
     /**
      * Deletes the player's round rows, year rows, stored name and slender pass rows in one transaction.
+     * Runs on the calling thread and blocks until done, so call it off the tick thread.
      *
      * @param playerUuid the player
      * @return how many rows were removed in total
@@ -302,8 +340,8 @@ public final class HibernateStatsRepository implements StatsRepository {
     }
 
     /**
-     * Drains the executor so a queued round is still written, closes the session factory, then releases
-     * the pool.
+     * Waits up to {@value #DRAIN_TIMEOUT_SECONDS} seconds for queued work, then closes the session factory
+     * and releases the pool. Rounds still waiting after that are lost.
      */
     @Override
     public void close() {
@@ -314,7 +352,7 @@ public final class HibernateStatsRepository implements StatsRepository {
                     LOGGER.warn("Statistics writes still running after {} seconds, closing anyway", DRAIN_TIMEOUT_SECONDS);
                     service.shutdownNow();
                 }
-            } catch (InterruptedException exception) {
+            } catch (InterruptedException _) {
                 service.shutdownNow();
                 Thread.currentThread().interrupt();
             }

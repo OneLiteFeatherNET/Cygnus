@@ -31,12 +31,12 @@ public interface StatsRepository extends AutoCloseable {
     }
 
     /**
-     * Stores a finished round. Implementations do the I/O off the calling thread and never throw: a
-     * failed write is logged and counted, it must not touch the round end.
+     * Stores a finished round. Implementations do the I/O off the calling thread and never throw.
+     * A failure is logged and counted, but it must not affect the end of the round.
      *
      * @param round the finished round
      * @return completes after the commit with the merged year row of every participant, or exceptionally
-     * when the write failed
+     * when the round could not be saved
      */
     CompletableFuture<Map<UUID, YearStatsView>> saveRound(FinishedRound round);
 
@@ -67,7 +67,8 @@ public interface StatsRepository extends AutoCloseable {
     CompletableFuture<List<Integer>> availableYears(UUID playerUuid);
 
     /**
-     * Deletes every round record, yearly aggregate and the stored name of a player in one transaction.
+     * Deletes every round record, yearly aggregate, slender pass row and the stored name of a player in one
+     * transaction.
      * Blocks until done, so call it off the tick thread.
      *
      * @param playerUuid the player
