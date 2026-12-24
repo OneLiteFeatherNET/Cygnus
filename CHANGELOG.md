@@ -5,6 +5,21 @@
 
 * **setup:** add support for data deletion ([#105](https://github.com/OneLiteFeatherNET/Cygnus/issues/105)) ([92670e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/92670e5258e906c5c36e515185bebd678be9ba3a))
 
+## [2.23.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.22.0...v2.23.0) (2026-12-23)
+
+
+### Features
+
+* **dimension:** mark the horror light for the 26.3 lightmap ([2e439ba](https://github.com/OneLiteFeatherNET/Cygnus/commit/2e439ba5c8b3c14ec663ca5a61722ce40add6405))
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.27.2 ([#507](https://github.com/OneLiteFeatherNET/Cygnus/issues/507)) ([3da9c32](https://github.com/OneLiteFeatherNET/Cygnus/commit/3da9c32141b2dae6762bf9937eea66146da7d778))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.27.3 ([#510](https://github.com/OneLiteFeatherNET/Cygnus/issues/510)) ([bf2b9d2](https://github.com/OneLiteFeatherNET/Cygnus/commit/bf2b9d28409a440ff300d2d619ac364be8d0a9bb))
+* **dimension:** restore the horror light on 26.3 ([#514](https://github.com/OneLiteFeatherNET/Cygnus/issues/514)) ([2e439ba](https://github.com/OneLiteFeatherNET/Cygnus/commit/2e439ba5c8b3c14ec663ca5a61722ce40add6405))
+* **view:** push the game view down with a spacer bossbar ([#515](https://github.com/OneLiteFeatherNET/Cygnus/issues/515)) ([5cbd7a7](https://github.com/OneLiteFeatherNET/Cygnus/commit/5cbd7a7ede8010495f2699bd2f84a5a74ebee5e6))
+
 ## [2.22.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.21.0...v2.22.0) (2026-12-23)
 
 
