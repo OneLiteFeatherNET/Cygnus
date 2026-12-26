@@ -20,6 +20,7 @@ import net.onelitefeather.cygnus.map.event.GameMapLoadedEvent;
 import net.onelitefeather.cygnus.map.event.GamePrepareEvent;
 import net.onelitefeather.cygnus.overlay.OverlayModule;
 import net.onelitefeather.cygnus.posteffect.PostEffectService;
+import net.onelitefeather.cygnus.preview.PreviewFeature;
 import net.onelitefeather.cygnus.spectator.LateJoinSlots;
 import net.onelitefeather.cygnus.spectator.SpectatorService;
 import net.onelitefeather.cygnus.creek.CreekModule;
@@ -328,6 +329,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
             // The only sender of the post effects packet: it replaces the client's whole list, so
             // every feature with a post effect goes through this one.
             PostEffectService postEffects = new PostEffectService();
+            this.wakeUpTransition = new WakeUpTransition(postEffects);
             try (TraceStep ignored = startup.child("cygnus.startup.features")) {
                 CreekModule creekModule = new CreekModule(this.gameConfig.creek(), this.mapProvider.creekSettings(), this.teamService, this.mapProvider,
                         sanityService, new HuntedTabWitness(new TracingCreekWitness(sanityService, this.actionTracer, Cygnus::survivorActor,
@@ -384,11 +386,11 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                                 System::currentTimeMillis,
                                 tickSections),
                         postEffects,
+                        new PreviewFeature(postEffects, this.wakeUpTransition),
                         new OverlayModule(this.gameConfig.glitch(), this.gameConfig.pageGlitch(), this.teamService,
                                 this.staminaService, postEffects, tickSections)
                 )).toList();
             }
-            this.wakeUpTransition = new WakeUpTransition(postEffects);
             try (TraceStep ignored = startup.child("cygnus.startup.phases")) {
                 this.initPhases(sanityService, soundPresets, tickSections);
             }
