@@ -5,6 +5,20 @@
 
 * **setup:** add support for data deletion ([#105](https://github.com/OneLiteFeatherNET/Cygnus/issues/105)) ([92670e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/92670e5258e906c5c36e515185bebd678be9ba3a))
 
+## [2.24.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.23.0...v2.24.0) (2026-12-26)
+
+
+### Features
+
+* **game:** open and close the eyes without the spider camera ([#520](https://github.com/OneLiteFeatherNET/Cygnus/issues/520)) ([b89b731](https://github.com/OneLiteFeatherNET/Cygnus/commit/b89b731e7dea3bf745e079efd2f5ea187add5ed0))
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.27.4 ([#516](https://github.com/OneLiteFeatherNET/Cygnus/issues/516)) ([2901f46](https://github.com/OneLiteFeatherNET/Cygnus/commit/2901f4608c74fea0ef3aed106e5ddab28f9d7576))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.27.5 ([#519](https://github.com/OneLiteFeatherNET/Cygnus/issues/519)) ([a8d7f7d](https://github.com/OneLiteFeatherNET/Cygnus/commit/a8d7f7d8ab28b1adbc65b95370b7338481f77fd3))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.28.0 ([#521](https://github.com/OneLiteFeatherNET/Cygnus/issues/521)) ([c492c21](https://github.com/OneLiteFeatherNET/Cygnus/commit/c492c219f140c6c3d81e77d4edf5b0277050598c))
+
 ## [2.23.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.22.0...v2.23.0) (2026-12-23)
 
 
