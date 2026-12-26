@@ -15,6 +15,7 @@ import net.onelitefeather.cygnus.resourcepack.ResourcePackService;
 import net.onelitefeather.cygnus.spectator.LateJoinSlots;
 import net.onelitefeather.cygnus.view.GameViewImpl;
 import net.onelitefeather.cygnus.camera.WakeUpTransition;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.telemetry.TickSections;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,7 +83,7 @@ class PlayerLoginListenerTest extends CygnusPlayerTestBase {
     @Test
     void testLateJoinerDuringWaitingPhaseIsAdmittedWhenPlaceIsFree() {
         LateJoinSlots slots = new LateJoinSlots(1);
-        WaitingPhase waitingPhase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> {}, () -> instance, new WakeUpTransition());
+        WaitingPhase waitingPhase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> {}, () -> instance, new WakeUpTransition(new PostEffectService()));
         AsyncPlayerConfigurationEvent event = new AsyncPlayerConfigurationEvent(player, true);
         new PlayerLoginListener(() -> instance, 10, () -> waitingPhase, Optional.empty(), slots).accept(event);
 

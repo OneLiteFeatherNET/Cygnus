@@ -25,6 +25,7 @@ import net.onelitefeather.cygnus.phase.GamePhase;
 import net.onelitefeather.cygnus.phase.LobbyPhase;
 import net.onelitefeather.cygnus.phase.WaitingPhase;
 import net.onelitefeather.cygnus.player.event.SpectatorStatsRequestEvent;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.stats.FakeStatsRepository;
 import net.onelitefeather.cygnus.telemetry.TickSections;
 import net.onelitefeather.cygnus.utils.Items;
@@ -113,7 +114,7 @@ class StatsDisplayFeatureTest {
     void waitingPhaseGivesTheItem() {
         this.phase = new WaitingPhase(new GameViewImpl(), () -> {
         }, () -> {
-        }, () -> this.instance, new WakeUpTransition());
+        }, () -> this.instance, new WakeUpTransition(new PostEffectService()));
 
         spawn();
 

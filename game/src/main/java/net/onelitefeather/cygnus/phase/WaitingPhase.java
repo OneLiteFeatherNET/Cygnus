@@ -49,7 +49,7 @@ public final class WaitingPhase extends TimedPhase {
     public void onStart() {
         super.onStart();
         // The players arrive on the game map one by one, so whoever lands first could otherwise walk
-        // off before the round starts. The wake-up camera holds the view while it runs.
+        // off before the round starts.
         var players = MinecraftServer.getConnectionManager().getOnlinePlayers();
         players.forEach(AttributeHelper::freeze);
         // The active instance is still the lobby here, so it is read before the switch. The eyes close in the lobby
@@ -60,7 +60,10 @@ public final class WaitingPhase extends TimedPhase {
 
     @Override
     protected void onFinish() {
-        MinecraftServer.getConnectionManager().getOnlinePlayers().forEach(AttributeHelper::unfreeze);
+        // Whoever is still waking up is released once the eyes are open
+        MinecraftServer.getConnectionManager().getOnlinePlayers().stream()
+                .filter(player -> !this.wakeUpTransition.isRunning(player, WakeUpTransition.Kind.OPEN))
+                .forEach(AttributeHelper::unfreeze);
         this.gameView.addPlayers(new HashSet<>(MinecraftServer.getConnectionManager().getOnlinePlayers()));
     }
 
@@ -72,14 +75,13 @@ public final class WaitingPhase extends TimedPhase {
             EventDispatcher.call(new GamePrepareEvent());
             // Right before the end, so the page counts are based on the players that actually start
             EventDispatcher.call(new GamePreLaunchEvent());
-            this.teleportLogic.apply();
-            // The players may still be on their way into the game instance (the switch completes later), so the
-            // transition names the target and spawns the spider once each player has arrived there
-            // Late spectators joined the running round and only watch it, so they get no wake-up camera
+            // Before the teleport, so the eyes stay shut on the way and open once all have arrived.
+            // Late spectators only watch the round and do not wake up
             List<Player> players = MinecraftServer.getConnectionManager().getOnlinePlayers().stream()
                     .filter(player -> !TeamHelper.isSpectatorTeam(player))
                     .toList();
             this.wakeUpTransition.open(players, this.activeInstance.get());
+            this.teleportLogic.apply();
         }
     }
 }

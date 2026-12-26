@@ -388,7 +388,7 @@ public final class Cygnus implements TeamCreator, ListenerHandling {
                                 this.staminaService, postEffects, tickSections)
                 )).toList();
             }
-            this.wakeUpTransition = new WakeUpTransition();
+            this.wakeUpTransition = new WakeUpTransition(postEffects);
             try (TraceStep ignored = startup.child("cygnus.startup.phases")) {
                 this.initPhases(sanityService, soundPresets, tickSections);
             }
