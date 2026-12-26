@@ -1,9 +1,7 @@
 package net.onelitefeather.cygnus.camera;
 
+import net.kyori.adventure.key.Key;
 import net.minestom.server.MinecraftServer;
-import net.minestom.server.coordinate.Pos;
-import net.minestom.server.entity.Entity;
-import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.Event;
 import net.minestom.server.event.EventNode;
@@ -12,7 +10,10 @@ import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
+import net.onelitefeather.cygnus.attribute.AttributeHelper;
 import net.onelitefeather.cygnus.event.GameFinishEvent;
+import net.onelitefeather.cygnus.posteffect.PostEffectLayer;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,282 +21,163 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 /**
- * Lets the resource pack play its "wake-up eyes" post effect in the lobby and in the game.
- * <p>
- * Vanilla clients only apply the {@code minecraft:post_effect/spider.json} effect while their camera spectates a
- * spider. A transition points the player's camera at an invisible spider that exists only for that player and sits
- * at the player's eye position with the player's view. The game mode is never changed: spectating only switches the
- * camera. There are two kinds of transition, see {@link Kind}:
- * </p>
- * <ul>
- *     <li>{@link Kind#CLOSE} starts in the lobby, when the waiting phase starts. The eyes close there. The camera has
- *     no duration: it stays on the lobby spider until the player leaves the lobby for the game.</li>
- *     <li>{@link Kind#OPEN} starts with the game instance the players are teleported to. The eyes open there. The camera
- *     returns after {@link #DURATION_TICKS} ticks counted from the switch.</li>
- * </ul>
- * <p>
- * The resource pack picks the animation from the client's world age, see {@link #worldAgeFor(Kind, long)}. Right
- * before the first camera switch of a batch (the players started by one {@link #close} or {@link #open} call) in an
- * instance, the world age of that instance is moved into the band of the kind. The batch sets it only once per
- * instance, so later players of the batch do not restart the others' animation. Minestom sends the new world age to
- * the instance's players at once when it is set.
- * </p>
- * <p>
- * A transition of the game kind waits for the player's arrival in the game instance. Minestom applies
- * {@code Player#setInstance} only after the target chunks loaded, so right after the teleport call the player is still
- * in the lobby. The spider is therefore spawned in the target instance only once the player has actually arrived there
- * ({@code player.getInstance() == target}), at the player's position at that moment. Until then the transition waits,
- * and leaving the lobby does not end it.
- * </p>
- * <p>
- * The camera is not switched when the transition starts. The client must first know the spider: the player must be
- * in the spider's instance, the spider must have been spawned and must be a viewer of the player. The switch then
- * waits {@link #CAMERA_DELAY_TICKS} more ticks so that the spider's spawn packets are sent before the camera packet.
- * If the transition is still not switched after {@link #PENDING_TIMEOUT_TICKS} ticks counted from its start, it is
- * abandoned.
- * </p>
- * <p>
- * A transition ends early, with the spider removed and no error, when the player disconnects, or when the player
- * leaves the instance the transition belongs to after having arrived there (for {@link Kind#CLOSE} that is the lobby,
- * the normal end). When the round finishes ({@link GameFinishEvent}), every running transition is cancelled. The end
- * of the waiting phase does not end a transition.
- * </p>
- * <p>
- * Usage:
- * </p>
- * <pre>{@code
- * WakeUpTransition transition = new WakeUpTransition();
- * transition.register(MinecraftServer.getGlobalEventHandler());
- * transition.close(lobbyPlayers, lobbyInstance);   // waiting phase start
- * transition.open(players, gameInstance);          // waiting phase tick 1, before or after the teleport
- * }</pre>
+ * Lets the players fall asleep in the lobby and wake up on the game map.
  *
- * @version 1.0.0
+ * <p>The resource pack draws the eyes as a post effect, which this class puts on its own
+ * {@link #LAYER} of the {@link PostEffectService}:</p>
+ * <ul>
+ *   <li>{@link #close(Iterable, Instance)} shuts the eyes in the lobby. They stay shut until the
+ *       player leaves it.</li>
+ *   <li>{@link #open(Iterable, Instance)} keeps them shut while the players change to the game map.
+ *       Once everybody has arrived they open for all at the same time.</li>
+ * </ul>
+ *
+ * <p>{@link #EYES} has no start of its own. It reads the world age, which all players of an instance
+ * share, see {@link #worldAgeFor(Kind, long)}. That is why the players are waited for: whoever
+ * arrived later would join in the middle of the animation. {@link #SHUT} does not depend on the world
+ * age and covers the wait.</p>
+ *
+ * <p>A player whose eyes open can look around but not walk. The transition ends early when the player
+ * disconnects or leaves the instance it belongs to, and for everybody when the round finishes.</p>
+ *
+ * @version 2.0.0
  * @since 2.16.0
  */
 public final class WakeUpTransition {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WakeUpTransition.class);
 
-    /**
-     * How long the camera stays on the spider after the switch of an {@link Kind#OPEN} transition, in server ticks.
-     * A {@link Kind#CLOSE} transition has no duration.
-     */
+    /** The eyes closing or opening, depending on the world age. */
+    public static final Key EYES = Key.key("cygnus", "wake_eyes");
+
+    /** Shut eyes, whatever the world age is. */
+    public static final Key SHUT = Key.key("cygnus", "eyes_shut");
+
+    /** Above every other effect, since lids cover whatever is on the screen. */
+    public static final PostEffectLayer LAYER = new PostEffectLayer("eyes", 1000);
+
+    /** How long the eyes take to open, in server ticks. The pack is done after 4.5 seconds. */
     public static final int DURATION_TICKS = 100;
 
     /**
-     * How many ticks after the spider became viewable for the player the camera waits before it switches, so the
-     * spider's spawn packets reach the client before the camera packet.
+     * How long the arrived players wait for the others with their eyes shut, in server ticks. The
+     * change to the game map loads its chunks and respawns the player, which can take seconds.
      */
-    public static final int CAMERA_DELAY_TICKS = 2;
+    public static final int ARRIVAL_TIMEOUT_TICKS = 100;
 
-    /**
-     * How long a transition may wait, counted from its start, for the player to arrive in the target instance and
-     * for the spider to become viewable, in server ticks. The lobby-to-game switch is a deferred
-     * {@code Player#setInstance} that loads the game map's chunks and respawns the player, which takes well over the
-     * 2 seconds (40 ticks) the first version allowed. 100 ticks (5 seconds) leaves room for that without keeping a
-     * transition that cannot succeed running for long.
-     */
-    public static final int PENDING_TIMEOUT_TICKS = 100;
-
-    /**
-     * The length of one period of the resource pack's {@code GameTime} uniform, in world age ticks. The uniform is
-     * {@code (worldAge % 24000) / 24000}, so an age in the band {@code [0, 6000)} plays the close animation and an age
-     * in {@code [12000, 18000)} plays the open animation.
-     */
+    /** The world age after which the pack's clock starts over. */
     public static final long WORLD_AGE_PERIOD = 24000L;
 
-    /**
-     * The world age, modulo {@link #WORLD_AGE_PERIOD}, at which the open animation starts.
-     */
+    /** The world age within {@link #WORLD_AGE_PERIOD} at which the eyes start to open. */
     public static final long OPEN_BAND_START = 12000L;
 
-    private final Map<TransitionKey, Transition> transitions = new HashMap<>();
+    private final PostEffectService postEffects;
+    private final Map<UUID, Transition> transitions;
 
     /**
-     * What a transition does for the player.
+     * What the eyes of a player do.
      */
     public enum Kind {
-
-        /** Eyes close in the lobby. The camera stays on the spider until the player leaves the lobby. */
-        CLOSE("close", "the lobby"),
-        /** Eyes open in the game instance. The camera returns {@link #DURATION_TICKS} ticks after the switch. */
-        OPEN("open", "the game instance");
-
-        private final String label;
-        private final String place;
-
-        Kind(String label, String place) {
-            this.label = label;
-            this.place = place;
-        }
-
-        /**
-         * The name used in the log lines.
-         *
-         * @return the lower case name of the kind
-         */
-        String label() {
-            return label;
-        }
-
-        /**
-         * The place the transition waits for the player in, used in the log lines.
-         *
-         * @return a description of the instance the kind belongs to
-         */
-        String place() {
-            return place;
-        }
+        /** They close in the lobby. */
+        CLOSE,
+        /** They open on the game map, or wait to do so. */
+        OPEN
     }
 
     /**
-     * Registers the listeners which end a transition early, and the cleanup when the round finishes.
+     * Creates the transition.
+     *
+     * @param postEffects the owner of the players' post effects
+     */
+    public WakeUpTransition(PostEffectService postEffects) {
+        this.postEffects = postEffects;
+        this.transitions = new HashMap<>();
+    }
+
+    /**
+     * Registers the listeners which end a transition early.
      *
      * @param node the node to listen on, the global event handler in production
      */
     public void register(EventNode<Event> node) {
-        node.addListener(GameFinishEvent.class, event -> cancelAll("game finished"));
-        node.addListener(PlayerDisconnectEvent.class, event -> cancelPlayer(event.getPlayer(), "player disconnected"));
+        node.addListener(GameFinishEvent.class, _ -> this.cancelAll());
+        node.addListener(PlayerDisconnectEvent.class, event -> this.cancel(event.getPlayer()));
         node.addListener(RemoveEntityFromInstanceEvent.class, event -> {
             if (!(event.getEntity() instanceof Player player)) return;
-            for (Kind kind : Kind.values()) {
-                Transition transition = transitions.get(new TransitionKey(player.getUuid(), kind));
-                // Only the instance the transition belongs to counts: the lobby the player leaves on the way to the
-                // game is not the place of an open transition's spider
-                if (transition != null && transition.arrived && transition.instance == event.getInstance()) {
-                    cancel(transition, kind == Kind.CLOSE ? "teleported" : "player left the instance");
-                }
+            Transition transition = this.transitions.get(player.getUuid());
+            // Eyes about to open belong to the game map, so leaving the lobby does not end them
+            if (transition != null && transition.instance() == event.getInstance()) {
+                this.end(transition);
             }
         });
     }
 
     /**
-     * Starts a {@link Kind#CLOSE} transition for every given player, see {@link #close(Player, Instance)}.
+     * Closes the players' eyes.
      *
      * @param players the players in the lobby
-     * @param lobby   the lobby instance the players are in and the spiders live in
+     * @param lobby   the lobby
      */
     public void close(Iterable<Player> players, Instance lobby) {
-        start(Kind.CLOSE, players, lobby);
+        moveWorldAge(Kind.CLOSE, lobby);
+        for (Player player : players) {
+            this.start(new Transition(player, lobby, Kind.CLOSE), EYES);
+        }
     }
 
     /**
-     * Starts a {@link Kind#CLOSE} transition for one player. A close already running for the player is replaced.
+     * Opens the players' eyes as soon as all of them have arrived on the game map. Whoever is not
+     * there after {@link #ARRIVAL_TIMEOUT_TICKS} is no longer waited for and arrives awake.
      *
-     * @param player the player whose eyes close
-     * @param lobby  the lobby instance the player is in
-     */
-    public void close(Player player, Instance lobby) {
-        close(List.of(player), lobby);
-    }
-
-    /**
-     * Starts an {@link Kind#OPEN} transition for every given player, see {@link #open(Player, Instance)}.
-     *
-     * @param players the players that are being moved into the game map
-     * @param game    the game instance the players are moved into
+     * @param players the players on their way to the game map
+     * @param game    the instance of the game map
      */
     public void open(Iterable<Player> players, Instance game) {
-        start(Kind.OPEN, players, game);
-    }
-
-    /**
-     * Starts an {@link Kind#OPEN} transition for one player. An open already running for the player is replaced. A
-     * running close is not affected. The player does not have to be in the game instance yet: the spider is spawned
-     * once the player arrives there, at the player's position at that moment. The camera switches once the spider is
-     * viewable for the player, see the class documentation.
-     *
-     * @param player the player whose eyes open
-     * @param game   the instance the player is moved into, which is where the spider lives
-     */
-    public void open(Player player, Instance game) {
-        open(List.of(player), game);
-    }
-
-    private void start(Kind kind, Iterable<Player> players, Instance target) {
-        Objects.requireNonNull(target, "target");
-        Batch batch = new Batch(kind);
+        List<Transition> group = new ArrayList<>();
         for (Player player : players) {
-            start(batch, player, target);
+            Transition transition = new Transition(player, game, Kind.OPEN);
+            AttributeHelper.freeze(player);
+            this.start(transition, SHUT);
+            group.add(transition);
         }
-    }
-
-    private void start(Batch batch, Player player, Instance target) {
-        Kind kind = batch.kind;
-        cancel(player, kind, "replaced by a new transition");
-
-        TransitionKey key = new TransitionKey(player.getUuid(), kind);
-        Transition transition = new Transition(batch, player, target);
-        transitions.put(key, transition);
-        if (transition.isAtTarget()) {
-            spawnSpider(transition);
-        } else {
-            LOGGER.info("wake-up transition [{}]: waiting for {} to arrive in {}",
-                    kind.label(), player.getUsername(), kind.place());
-        }
-        transition.task = MinecraftServer.getSchedulerManager()
-                .buildTask(() -> tick(key))
+        if (group.isEmpty()) return;
+        Opening opening = new Opening(group, game);
+        opening.task = MinecraftServer.getSchedulerManager()
+                .buildTask(() -> this.tick(opening))
                 .repeat(TaskSchedule.tick(1))
                 .schedule();
     }
 
     /**
-     * Spawns the spider in the target instance at the player's current eye position and view. Runs once per
-     * transition, when the player is in the target instance for the first time.
-     */
-    private static void spawnSpider(Transition transition) {
-        Player player = transition.player;
-        String label = transition.kind().label();
-        LOGGER.info("wake-up transition [{}]: {} arrived, spawning spider", label, player.getUsername());
-
-        WakeUpSpider spider = new WakeUpSpider();
-        Pos eye = player.getPosition();
-        double spiderY = eye.y() + player.getEyeHeight() - spider.getEyeHeight();
-        Pos spawn = eye.withY(spiderY);
-        CompletableFuture<Void> spawned = spider.setInstance(transition.instance, spawn);
-        spider.setView(spawn.yaw(), spawn.pitch(), spawn.yaw());
-        spider.updateViewableRule(viewer -> viewer.getUuid().equals(player.getUuid()));
-        LOGGER.info("wake-up transition [{}]: spider spawned for {}", label, player.getUsername());
-
-        transition.spider = spider;
-        transition.spawned = spawned;
-        transition.arrived = true;
-    }
-
-    /**
-     * Ends the transitions of one player: the spiders are removed and the scheduled checks are cancelled. If a camera
-     * was on a spider, it returns to the player. Does nothing if no transition is running for the player.
+     * Ends the transition of one player, if there is any.
      *
-     * @param player the player whose transitions should end
+     * @param player the player whose view is freed
      */
     public void cancel(Player player) {
-        cancelPlayer(player, "cancelled");
+        Transition transition = this.transitions.get(player.getUuid());
+        if (transition != null) {
+            this.end(transition);
+        }
     }
 
     /**
-     * Ends every running transition, see {@link #cancel(Player)}.
+     * Ends every transition.
      */
     public void cancelAll() {
-        cancelAll("cancelled");
+        List.copyOf(this.transitions.values()).forEach(this::end);
     }
 
     /**
-     * Checks whether any transition is running for the given player, pending or with the camera on the spider.
+     * Checks whether a transition is running for the player.
      *
      * @param player the player to check
-     * @return {@code true} if a transition is running for this player
+     * @return {@code true} if the player's eyes are closing, shut or opening
      */
     public boolean isRunning(Player player) {
-        for (Kind kind : Kind.values()) {
-            if (isRunning(player, kind)) return true;
-        }
-        return false;
+        return this.transitions.containsKey(player.getUuid());
     }
 
     /**
@@ -303,217 +185,142 @@ public final class WakeUpTransition {
      *
      * @param player the player to check
      * @param kind   the kind of transition
-     * @return {@code true} if a transition of this kind is running for this player
+     * @return {@code true} if a transition of this kind is running
      */
     public boolean isRunning(Player player, Kind kind) {
-        return transitions.containsKey(new TransitionKey(player.getUuid(), kind));
+        Transition transition = this.transitions.get(player.getUuid());
+        return transition != null && transition.kind() == kind;
     }
 
     /**
-     * Returns the world age a batch of the given kind moves an instance to, given its current world age.
-     * <ul>
-     *     <li>{@link Kind#CLOSE}: the next multiple of {@link #WORLD_AGE_PERIOD} that is not below the current age.
-     *     Its close band is {@code [0, 6000)} of the period, so the eyes are shut from the first second on.</li>
-     *     <li>{@link Kind#OPEN}: the next age that is not below the current age and is {@link #OPEN_BAND_START}
-     *     modulo {@link #WORLD_AGE_PERIOD}, the start of the open band.</li>
-     * </ul>
-     * The world age only moves forward, so the instance time never goes backwards.
+     * Returns the next world age at which the pack starts the animation of the given kind. It never
+     * lies in the past, so the time of an instance does not run backwards.
      *
-     * @param kind    the kind of the batch
+     * @param kind    the animation to start
      * @param current the current world age of the instance
      * @return the world age to set
      */
     public static long worldAgeFor(Kind kind, long current) {
-        return switch (kind) {
-            case CLOSE -> Math.ceilDiv(current, WORLD_AGE_PERIOD) * WORLD_AGE_PERIOD;
-            case OPEN -> Math.ceilDiv(current - OPEN_BAND_START, WORLD_AGE_PERIOD) * WORLD_AGE_PERIOD + OPEN_BAND_START;
-        };
+        long start = kind == Kind.OPEN ? OPEN_BAND_START : 0L;
+        return Math.ceilDiv(current - start, WORLD_AGE_PERIOD) * WORLD_AGE_PERIOD + start;
     }
 
-    private void cancelAll(String reason) {
-        for (Transition transition : new ArrayList<>(transitions.values())) {
-            cancel(transition, reason);
-        }
-    }
-
-    private void cancelPlayer(Player player, String reason) {
-        for (Kind kind : Kind.values()) {
-            cancel(player, kind, reason);
-        }
-    }
-
-    private void cancel(Player player, Kind kind, String reason) {
-        Transition transition = transitions.get(new TransitionKey(player.getUuid(), kind));
-        if (transition != null) {
-            cancel(transition, reason);
-        }
-    }
-
-    private void cancel(Transition transition, String reason) {
-        if (!transitions.remove(transition.key(), transition)) return;
-        transition.task.cancel();
-        String label = transition.kind().label();
-        String name = transition.player.getUsername();
-        if (transition.onSpider) {
-            if (transition.player.isOnline()) {
-                transition.player.stopSpectating();
-            }
-            LOGGER.info("wake-up transition [{}]: camera returned for {} ({})", label, name, reason);
-        } else {
-            LOGGER.info("wake-up transition [{}]: abandoned for {} ({})", label, name, reason);
-        }
-        if (transition.spider != null) {
-            transition.spider.remove();
-        }
-    }
-
-    /**
-     * Runs once per server tick for one transition: waits for the spider to be viewable, switches the camera after
-     * the delay, or counts the {@link #DURATION_TICKS} of an open while the camera is on the spider.
-     */
-    private void tick(TransitionKey key) {
-        Transition transition = transitions.get(key);
-        if (transition == null) return;
-
-        if (transition.onSpider) {
-            // A close has no duration: it ends when the player leaves the lobby
-            if (transition.kind() == Kind.OPEN) {
-                transition.ticksOnSpider++;
-                if (transition.ticksOnSpider >= DURATION_TICKS) {
-                    cancel(transition, DURATION_TICKS + " ticks elapsed");
-                }
-            }
-            return;
-        }
-
-        transition.pendingTicks++;
-        if (!transition.arrived && transition.isAtTarget()) {
-            spawnSpider(transition);
-        }
-        if (!transition.isViewable()) {
-            transition.viewableTicks = 0;
-            if (transition.pendingTicks >= PENDING_TIMEOUT_TICKS) {
-                String reason = transition.arrived
-                        ? "spider not viewable after " + PENDING_TIMEOUT_TICKS + " ticks"
-                        : "player did not arrive in " + transition.kind().place() + " after " + PENDING_TIMEOUT_TICKS + " ticks";
-                cancel(transition, reason);
-            }
-            return;
-        }
-        // The first viewable tick counts as 0, so the switch comes CAMERA_DELAY_TICKS ticks after it
-        if (transition.viewableTicks++ >= CAMERA_DELAY_TICKS) {
-            switchCamera(transition);
-        }
-    }
-
-    private void switchCamera(Transition transition) {
-        ensureWorldAge(transition);
-        transition.player.spectate(transition.spider);
-        transition.onSpider = true;
-        transition.ticksOnSpider = 0;
-        LOGGER.info("wake-up transition [{}]: camera switched to spider for {}",
-                transition.kind().label(), transition.player.getUsername());
-    }
-
-    /**
-     * Moves the world age of the transition's instance into the band of its kind, once per batch, right before the
-     * first camera switch of the batch.
-     */
-    private static void ensureWorldAge(Transition transition) {
-        Batch batch = transition.batch;
-        Instance instance = transition.instance;
-        if (batch.aged) return;
-        batch.aged = true;
-
-        long target = worldAgeFor(batch.kind, instance.getWorldAge());
+    private static void moveWorldAge(Kind kind, Instance instance) {
         // Minestom sends the new world age to the instance's players at once
-        instance.setWorldAge(target);
-        LOGGER.info("wake-up transition [{}]: world age of {} set to {}", batch.kind.label(), instance.getUuid(), target);
+        instance.setWorldAge(worldAgeFor(kind, instance.getWorldAge()));
     }
 
     /**
-     * The players started by one call of {@link #close} or {@link #open}, which share the world age of its instance.
+     * Replaces whatever the player's eyes did before.
      */
-    private static final class Batch {
+    private void start(Transition transition, Key effect) {
+        this.transitions.put(transition.player().getUuid(), transition);
+        this.postEffects.set(transition.player(), LAYER, List.of(effect));
+    }
 
-        private final Kind kind;
-        private boolean aged;
-
-        private Batch(Kind kind) {
-            this.kind = kind;
+    private void end(Transition transition) {
+        if (!this.isCurrent(transition)) return;
+        Player player = transition.player();
+        this.transitions.remove(player.getUuid());
+        // The service forgets a player who left on its own
+        if (!player.isOnline()) return;
+        this.postEffects.clear(player, LAYER);
+        if (transition.kind() == Kind.OPEN) {
+            AttributeHelper.unfreeze(player);
         }
     }
 
-    private record TransitionKey(UUID playerId, Kind kind) {
+    private boolean isCurrent(Transition transition) {
+        // Identity, not equality: the same player can be sent to the same instance twice
+        return this.transitions.get(transition.player().getUuid()) == transition;
     }
 
+    /**
+     * Runs once per server tick for the players whose eyes open together.
+     */
+    private void tick(Opening opening) {
+        opening.group.removeIf(transition -> !this.isCurrent(transition));
+        opening.ticks++;
+        if (opening.started) {
+            if (opening.ticks >= DURATION_TICKS) {
+                opening.group.forEach(this::end);
+                opening.group.clear();
+            }
+        } else if (opening.ticks >= ARRIVAL_TIMEOUT_TICKS || opening.group.stream().allMatch(Transition::hasArrived)) {
+            this.openEyes(opening);
+        }
+        if (opening.group.isEmpty()) {
+            opening.task.cancel();
+        }
+    }
+
+    private void openEyes(Opening opening) {
+        opening.group.removeIf(transition -> {
+            if (transition.hasArrived()) return false;
+            LOGGER.info("{} did not arrive on the game map in time and wakes up without the effect",
+                    transition.player().getUsername());
+            this.end(transition);
+            return true;
+        });
+        if (opening.group.isEmpty()) return;
+        // The world age first, or the client would show the first frame at the old one
+        moveWorldAge(Kind.OPEN, opening.game);
+        opening.group.forEach(transition -> this.postEffects.set(transition.player(), LAYER, List.of(EYES)));
+        opening.started = true;
+        opening.ticks = 0;
+    }
+
+    /**
+     * What one player's eyes do, and the instance they do it in. A class rather than a record, so two
+     * transitions of the same player stay two.
+     */
     private static final class Transition {
 
-        private final Batch batch;
         private final Player player;
         private final Instance instance;
-        private Task task;
-        /** Set once the spider was spawned, which happens on the player's arrival in {@link #instance}. */
-        private boolean arrived;
-        private WakeUpSpider spider;
-        private CompletableFuture<Void> spawned;
-        private boolean onSpider;
-        private int pendingTicks;
-        /** How many ticks in a row the spider has been viewable for the player. */
-        private int viewableTicks;
-        private int ticksOnSpider;
+        private final Kind kind;
 
-        private Transition(Batch batch, Player player, Instance instance) {
-            this.batch = batch;
+        private Transition(Player player, Instance instance, Kind kind) {
             this.player = player;
             this.instance = instance;
+            this.kind = kind;
+        }
+
+        private Player player() {
+            return this.player;
+        }
+
+        private Instance instance() {
+            return this.instance;
         }
 
         private Kind kind() {
-            return batch.kind;
-        }
-
-        private TransitionKey key() {
-            return new TransitionKey(player.getUuid(), batch.kind);
+            return this.kind;
         }
 
         /**
-         * Whether the player is in the target instance right now. Minestom sets the player's instance only when the
-         * deferred switch has completed, so this is the arrival check.
+         * Minestom sets the instance only once the change is complete.
          */
-        private boolean isAtTarget() {
-            return player.getInstance() == instance;
-        }
-
-        /**
-         * The client can know the spider only when the spider was spawned, the player is in the spider's instance,
-         * the spider's spawn is complete and the spider is a viewer of the player.
-         */
-        private boolean isViewable() {
-            return arrived
-                    && player.getInstance() == instance
-                    && spawned.isDone()
-                    && !spider.isRemoved()
-                    && spider.getViewers().contains(player);
+        private boolean hasArrived() {
+            return this.player.getInstance() == this.instance;
         }
     }
 
     /**
-     * The invisible spider the camera looks through. It is a plain entity, so it has no AI, and it never
-     * collides with other entities, so nobody can push it out of the player's view.
+     * The players whose eyes open together.
      */
-    private static final class WakeUpSpider extends Entity {
+    private static final class Opening {
 
-        WakeUpSpider() {
-            super(EntityType.SPIDER);
-            setInvisible(true);
-            setSilent(true);
-            setNoGravity(true);
-        }
+        private final List<Transition> group;
+        private final Instance game;
+        private Task task;
+        private boolean started;
+        /** Ticks spent waiting, then ticks since the eyes started to open. */
+        private int ticks;
 
-        @Override
-        public boolean hasEntityCollision() {
-            return false;
+        private Opening(List<Transition> group, Instance game) {
+            this.group = group;
+            this.game = game;
         }
     }
 }
