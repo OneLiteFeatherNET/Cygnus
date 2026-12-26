@@ -3,7 +3,6 @@ package net.onelitefeather.cygnus.phase;
 import net.minestom.server.MinecraftServer;
 import net.onelitefeather.cygnus.camera.WakeUpTransition;
 import net.minestom.server.coordinate.Pos;
-import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.event.Event;
@@ -14,6 +13,7 @@ import net.onelitefeather.cygnus.CygnusPlayerTestBase;
 import net.onelitefeather.cygnus.common.config.GameConfig;
 import net.onelitefeather.cygnus.common.event.GamePreLaunchEvent;
 import net.onelitefeather.cygnus.map.event.GamePrepareEvent;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.view.GameViewImpl;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
@@ -49,7 +49,7 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
         EventNode<Event> node = recordingNode(calls);
         Instance gameInstance = env.createFlatInstance();
 
-        WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> calls.add("teleport"), () -> gameInstance, new WakeUpTransition());
+        WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> calls.add("teleport"), () -> gameInstance, new WakeUpTransition(new PostEffectService()));
         phase.setCurrentTicks(1);
         phase.onUpdate();
 
@@ -64,7 +64,7 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
         Instance instance = env.createFlatInstance();
         Player player = env.createPlayer(instance, new Pos(0, 42, 0));
 
-        WakeUpTransition transition = new WakeUpTransition();
+        WakeUpTransition transition = new WakeUpTransition(new PostEffectService());
         WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> {}, () -> instance, transition);
         phase.start();
 
@@ -87,7 +87,7 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
         double jump = player.getAttributeValue(Attribute.JUMP_STRENGTH);
         float fieldView = player.getFieldViewModifier();
 
-        WakeUpTransition transition = new WakeUpTransition();
+        WakeUpTransition transition = new WakeUpTransition(new PostEffectService());
         WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> {}, () -> instance, transition);
         phase.start();
         phase.finish();
@@ -104,16 +104,14 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
     void waitingPhaseEndKeepsTheWakeUpTransitionRunning(@NotNull Env env) {
         Instance instance = env.createFlatInstance();
         Player player = env.createPlayer(instance, new Pos(0, 42, 0));
-        WakeUpTransition transition = new WakeUpTransition();
-        transition.open(player, instance);
-
+        WakeUpTransition transition = new WakeUpTransition(new PostEffectService());
         WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> {}, () -> {}, () -> instance, transition);
         phase.start();
+        transition.open(List.of(player), instance);
         phase.finish();
 
         assertTrue(transition.isRunning(player), "The wake-up transition must still run after the waiting phase ended");
-        assertTrue(instance.getEntities().stream().anyMatch(entity -> entity.getEntityType() == EntityType.SPIDER),
-                "The spider must still exist after the waiting phase ended");
+        assertEquals(0.0, player.getAttributeValue(Attribute.MOVEMENT_SPEED), "Nobody walks before the eyes are open");
         transition.cancel(player);
         env.destroyInstance(instance, true);
     }
@@ -125,14 +123,12 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
         Instance game = env.createFlatInstance();
         Player player = env.createPlayer(lobby, new Pos(0, 42, 0));
         AtomicReference<Instance> active = new AtomicReference<>(lobby);
-        WakeUpTransition transition = new WakeUpTransition();
+        WakeUpTransition transition = new WakeUpTransition(new PostEffectService());
         WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> active.set(game), () -> {}, active::get, transition);
 
         phase.start();
 
         assertTrue(transition.isRunning(player, WakeUpTransition.Kind.CLOSE), "Starting the waiting phase must close the eyes of the lobby players");
-        assertTrue(lobby.getEntities().stream().anyMatch(entity -> entity.getEntityType() == EntityType.SPIDER),
-                "The close spider must be spawned in the lobby, where the player is when the phase starts");
         transition.cancelAll();
         phase.finish();
         env.destroyInstance(lobby, true);
@@ -140,23 +136,23 @@ class WaitingPhaseIntegrationTest extends CygnusPlayerTestBase {
     }
 
     @Test
-    @DisplayName("Tick 1 opens the eyes for the game instance while the lobby close is still running")
+    @DisplayName("Tick 1 holds the eyes shut for the game instance before it teleports")
     void tickOneOpensTheEyesInTheGameInstance(@NotNull Env env) {
         Instance lobby = env.createFlatInstance();
         Instance game = env.createFlatInstance();
         Player player = env.createPlayer(lobby, new Pos(0, 42, 0));
         AtomicReference<Instance> active = new AtomicReference<>(lobby);
-        WakeUpTransition transition = new WakeUpTransition();
-        WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> active.set(game), () -> {}, active::get, transition);
+        WakeUpTransition transition = new WakeUpTransition(new PostEffectService());
+        List<Boolean> openAtTeleport = new ArrayList<>();
+        WaitingPhase phase = new WaitingPhase(new GameViewImpl(), () -> active.set(game),
+                () -> openAtTeleport.add(transition.isRunning(player, WakeUpTransition.Kind.OPEN)), active::get, transition);
         phase.start();
 
         phase.setCurrentTicks(1);
         phase.onUpdate();
 
         assertTrue(transition.isRunning(player, WakeUpTransition.Kind.OPEN), "Tick 1 must start the open transition for the game instance");
-        assertTrue(transition.isRunning(player, WakeUpTransition.Kind.CLOSE), "The lobby close must keep running until the player leaves the lobby");
-        assertTrue(game.getEntities().stream().noneMatch(entity -> entity.getEntityType() == EntityType.SPIDER),
-                "The open spider must wait for the player to arrive in the game instance");
+        assertEquals(List.of(true), openAtTeleport, "The eyes must be held shut before the teleport, or the lobby close ends on the way");
         transition.cancelAll();
         phase.finish();
         env.destroyInstance(lobby, true);

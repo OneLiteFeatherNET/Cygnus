@@ -26,6 +26,7 @@ import net.onelitefeather.cygnus.map.event.GamePrepareEvent;
 import net.onelitefeather.cygnus.phase.GamePhase;
 import net.onelitefeather.cygnus.phase.LobbyPhase;
 import net.onelitefeather.cygnus.phase.WaitingPhase;
+import net.onelitefeather.cygnus.posteffect.PostEffectService;
 import net.onelitefeather.cygnus.telemetry.TickSections;
 import net.onelitefeather.cygnus.utils.Items;
 import net.onelitefeather.cygnus.view.GameViewImpl;
@@ -102,7 +103,7 @@ class TutorialFeatureTest {
     void waitingPhaseGivesTheItem() {
         this.phase = new WaitingPhase(new GameViewImpl(), () -> {
         }, () -> {
-        }, () -> this.instance, new WakeUpTransition());
+        }, () -> this.instance, new WakeUpTransition(new PostEffectService()));
 
         spawn();
 
