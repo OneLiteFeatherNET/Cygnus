@@ -44,8 +44,20 @@ public final class CreekRoutePreview {
     /** Distance between two particles on a line, in blocks. */
     static final double LINE_STEP = 0.5D;
 
+    /**
+     * How far away a particle is still sent, in blocks. The client shows none beyond 32 blocks, the
+     * rest covers a builder who flies on until the next drawing.
+     */
+    static final double REACH = 40.0D;
+
     /** How far above the start point the name floats, in blocks. */
     static final double LABEL_HEIGHT = 2.5D;
+
+    /** How far above its spot a particle floats, in blocks. */
+    private static final double LIFT = 0.2D;
+
+    /** The same for the marker of a link, which floats above the particle of its point. */
+    private static final double LINK_LIFT = 0.7D;
 
     private static final Particle POINT_PARTICLE = Particle.FLAME;
     private static final Particle LINE_PARTICLE = Particle.CRIT;
@@ -57,6 +69,7 @@ public final class CreekRoutePreview {
     private final DoubleSupplier linkDistance;
     private final List<Entity> labels = new ArrayList<>();
     private @Nullable Task task;
+    private @Nullable Drawing drawing;
 
     /**
      * Creates the preview.
@@ -120,23 +133,38 @@ public final class CreekRoutePreview {
         this.labels.add(label);
     }
 
-    private void draw() {
+    void draw() {
         if (!this.player.isOnline()) {
             this.hide();
             return;
         }
+        Drawing current = this.drawing();
+        if (current == null) return;
+
+        Pos here = this.player.getPosition();
+        this.particles(POINT_PARTICLE, current.points(), here);
+        this.particles(LINE_PARTICLE, current.line(), here);
+        this.particles(LINK_PARTICLE, current.linked(), here);
+    }
+
+    /**
+     * Works out what to draw. The last drawing is kept until a route, the link distance or the route
+     * being edited changes, so the links are not searched again for every drawing.
+     *
+     * @return the drawing, or {@code null} without a route being edited
+     */
+    @Nullable Drawing drawing() {
         List<CreekRoute> routes = this.routes.get();
         CreekRoute route = this.activeRoute(routes);
-        if (route == null) return;
-
-        List<Vec> points = route.points().stream().map(CreekWaypoint::position).toList();
-        for (int i = 0; i < points.size(); i++) {
-            this.particle(POINT_PARTICLE, points.get(i));
-            if (i + 1 < points.size()) {
-                line(points.get(i), points.get(i + 1), LINE_STEP).forEach(spot -> this.particle(LINE_PARTICLE, spot));
-            }
+        if (route == null) return null;
+        double distance = this.linkDistance.getAsDouble();
+        Drawing last = this.drawing;
+        if (last != null && last.distance() == distance && last.route().equals(route) && last.routes().equals(routes)) {
+            return last;
         }
-        linkedPoints(route, routes, this.linkDistance.getAsDouble()).forEach(point -> this.particle(LINK_PARTICLE, point.add(0, 0.5, 0)));
+        Drawing current = Drawing.of(route, routes, distance);
+        this.drawing = current;
+        return current;
     }
 
     private @Nullable CreekRoute activeRoute(List<CreekRoute> routes) {
@@ -148,8 +176,12 @@ public final class CreekRoutePreview {
         return null;
     }
 
-    private void particle(Particle particle, Vec spot) {
-        this.player.sendPacket(new ParticlePacket(particle, spot.x(), spot.y() + 0.2D, spot.z(), 0f, 0f, 0f, 0f, 1));
+    private void particles(Particle particle, List<Vec> spots, Pos here) {
+        double lift = particle == LINK_PARTICLE ? LINK_LIFT : LIFT;
+        for (Vec spot : spots) {
+            if (spot.distanceSquared(here) > REACH * REACH) continue;
+            this.player.sendPacket(new ParticlePacket(particle, spot.x(), spot.y() + lift, spot.z(), 0f, 0f, 0f, 0f, 1));
+        }
     }
 
     /**
@@ -191,5 +223,29 @@ public final class CreekRoutePreview {
             }
         }
         return linked;
+    }
+
+    /**
+     * Where the particles of a route go, and what that was worked out from.
+     *
+     * @param route    the route being edited
+     * @param routes   all routes
+     * @param distance how close an end has to be to a point of another route to link to it, in blocks
+     * @param points   the points of the route
+     * @param line     the spots between the points
+     * @param linked   the points that link to another route
+     */
+    record Drawing(CreekRoute route, List<CreekRoute> routes, double distance, List<Vec> points, List<Vec> line,
+                   List<Vec> linked) {
+
+        private static Drawing of(CreekRoute route, List<CreekRoute> routes, double distance) {
+            List<Vec> points = route.points().stream().map(CreekWaypoint::position).toList();
+            List<Vec> line = new ArrayList<>();
+            for (int i = 0; i + 1 < points.size(); i++) {
+                line.addAll(CreekRoutePreview.line(points.get(i), points.get(i + 1), LINE_STEP));
+            }
+            return new Drawing(route, routes, distance, points, List.copyOf(line),
+                    List.copyOf(linkedPoints(route, routes, distance)));
+        }
     }
 }
