@@ -47,10 +47,16 @@ public final class InstanceGround implements Ground {
 
         int x = candidate.blockX();
         int z = candidate.blockZ();
-        for (int y = candidate.blockY() + SEARCH_UP; y >= candidate.blockY() - SEARCH_DOWN; y--) {
-            if (world.getBlock(x, y - 1, z).solid() && hasRoom(world, x, y, z)) {
+        int top = candidate.blockY() + SEARCH_UP;
+        // The search goes down, so a floor that was passed over is the ceiling of the next one. Only
+        // the blocks from the top upwards were not looked at on the way.
+        int ceiling = Integer.MAX_VALUE;
+        for (int y = top; y >= candidate.blockY() - SEARCH_DOWN; y--) {
+            if (!world.getBlock(x, y - 1, z).solid()) continue;
+            if (ceiling >= y + HEADROOM && isFree(world, x, Math.max(y, top), y + HEADROOM, z)) {
                 return Optional.of(new Pos(x + 0.5D, y, z + 0.5D));
             }
+            ceiling = y - 1;
         }
         return Optional.empty();
     }
@@ -68,9 +74,9 @@ public final class InstanceGround implements Ground {
         return true;
     }
 
-    private static boolean hasRoom(Instance world, int x, int y, int z) {
-        for (int offset = 0; offset < HEADROOM; offset++) {
-            if (world.getBlock(x, y + offset, z).solid()) return false;
+    private static boolean isFree(Instance world, int x, int fromY, int toY, int z) {
+        for (int y = fromY; y < toY; y++) {
+            if (world.getBlock(x, y, z).solid()) return false;
         }
         return true;
     }
