@@ -174,10 +174,12 @@ public final class LureService {
     }
 
     private void roll(Player survivor, LureState state, List<Player> living, long now) {
-        if (!this.alone(survivor, living)) return;
+        if (!state.rollDue(now)) return;
         // Never right after the turnaround scare, the two should not hit back to back.
         if (this.jumpScares.isCoolingDown(survivor.getUuid())) return;
-        if (!state.rollDue(now)) return;
+        // Compares with every other survivor, so it comes after the cheap checks.
+        if (!this.alone(survivor, living)) return;
+        state.rolled(now);
         if (this.random.nextDouble() >= this.config.rollChance()) return;
         Optional<DeadPlayerMannequin> corpse = this.jumpScares.randomCorpse(this.random);
         if (corpse.isEmpty()) return;
