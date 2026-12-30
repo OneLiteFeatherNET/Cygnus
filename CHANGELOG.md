@@ -5,6 +5,20 @@
 
 * **setup:** add support for data deletion ([#105](https://github.com/OneLiteFeatherNET/Cygnus/issues/105)) ([92670e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/92670e5258e906c5c36e515185bebd678be9ba3a))
 
+## [2.24.1](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.24.0...v2.24.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** update dependency net.onelitefeather:falco-bom to v3.0.5 ([#523](https://github.com/OneLiteFeatherNET/Cygnus/issues/523)) ([973595f](https://github.com/OneLiteFeatherNET/Cygnus/commit/973595ffb32c9490a4d8197f8d6242c6c4500ce3))
+
+
+### Performance Improvements
+
+* **creek:** pause after a failed search for a spot ([#526](https://github.com/OneLiteFeatherNET/Cygnus/issues/526)) ([bef3b55](https://github.com/OneLiteFeatherNET/Cygnus/commit/bef3b559b2fab2ced37989d5a57ed70cf0d66c7b))
+* **creek:** skip needless creek and lure checks ([#525](https://github.com/OneLiteFeatherNET/Cygnus/issues/525)) ([88a8d7f](https://github.com/OneLiteFeatherNET/Cygnus/commit/88a8d7fac0a923b043d3bc4fd6a964148c8016ac))
+* **setup:** draw only the part of a creek route close to the builder ([#527](https://github.com/OneLiteFeatherNET/Cygnus/issues/527)) ([a2cbcac](https://github.com/OneLiteFeatherNET/Cygnus/commit/a2cbcac9a5bc22eb5abf293d6365c18eb21bf653))
+
 ## [2.24.0](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.23.0...v2.24.0) (2026-12-26)
 
 
