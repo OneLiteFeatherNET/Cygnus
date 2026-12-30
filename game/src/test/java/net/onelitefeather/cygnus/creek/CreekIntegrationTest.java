@@ -1,9 +1,12 @@
 package net.onelitefeather.cygnus.creek;
 
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
+import net.minestom.server.network.player.GameProfile;
+import net.minestom.server.network.player.PlayerConnection;
 import net.minestom.server.potion.PotionEffect;
 import net.minestom.testing.Env;
 import net.onelitefeather.cygnus.creek.consequence.CreekMarks;
@@ -31,6 +34,7 @@ import net.onelitefeather.cygnus.creek.state.PatrolState;
 import net.onelitefeather.cygnus.creek.tab.HuntedTabWitness;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.onelitefeather.cygnus.player.CygnusPlayer;
 import net.onelitefeather.cygnus.creek.world.CreekSight;
 import net.onelitefeather.cygnus.creek.world.RouteProvider;
 import net.onelitefeather.cygnus.creek.world.SpotFinder;
@@ -140,6 +144,21 @@ class CreekIntegrationTest extends CygnusPlayerTestBase {
         }
     }
 
+    /** Counts how often its line of sight is checked. */
+    private static final class RayCountingPlayer extends Player {
+        private int rays;
+
+        private RayCountingPlayer(PlayerConnection connection, GameProfile profile) {
+            super(connection, profile);
+        }
+
+        @Override
+        public boolean hasLineOfSight(Entity entity) {
+            this.rays++;
+            return super.hasLineOfSight(entity);
+        }
+    }
+
     /** A snapshot of the players, none of them scared. */
     private static SurvivorSnapshot survivors(Player... players) {
         return SurvivorSnapshot.take(List.of(players), (_, _) -> 0.0D, new CreekRespite(), 0L);
@@ -204,6 +223,45 @@ class CreekIntegrationTest extends CygnusPlayerTestBase {
         creek.tick(survivors(survivor), 0L);
 
         assertFalse(creek.views(survivors(survivor)).getFirst().inSight());
+    }
+
+    @Test
+    @DisplayName("Close by, someone he is hidden from does not have him in sight")
+    void hiddenCloseByIsNotInSight(Env env) {
+        Player survivor = env.createConnection().connect(instance, new Pos(0, 40, 0, 180, 0));
+        CreakingBody body = CreakingBody.spawn(instance, new Pos(0, 40, 3));
+        Creek creek = creek(body, CreekConfig.DEFAULT, new PatrolState());
+        creek.tick(survivors(survivor), 0L);
+
+        body.showTo(Set.of());
+
+        assertFalse(creek.views(survivors(survivor)).getFirst().inSight());
+    }
+
+    @Test
+    @DisplayName("Close by behind a wall, the line of sight is checked only once")
+    void wallCloseByIsCheckedOnce(Env env) {
+        env.process().connection().setPlayerProvider(RayCountingPlayer::new);
+        RayCountingPlayer survivor;
+        try {
+            survivor = (RayCountingPlayer) env.createConnection().connect(instance, new Pos(0.5, 40, 0.5, 0, 0));
+        } finally {
+            env.process().connection().setPlayerProvider(
+                    (connection, gameProfile) -> new CygnusPlayer(connection, gameProfile, null));
+        }
+        for (int y = 40; y < 45; y++) {
+            instance.setBlock(0, y, 3, Block.STONE);
+        }
+        CreakingBody body = CreakingBody.spawn(instance, new Pos(0.5, 40, 6.5));
+        Creek creek = creek(body, CreekConfig.DEFAULT, new PatrolState());
+        creek.tick(survivors(survivor), 0L);
+        survivor.rays = 0;
+
+        SurvivorView view = creek.views(survivors(survivor)).getFirst();
+
+        assertFalse(view.seesCreek());
+        assertFalse(view.inSight());
+        assertEquals(1, survivor.rays);
     }
 
     @Test
