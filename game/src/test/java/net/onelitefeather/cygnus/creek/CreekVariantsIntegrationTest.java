@@ -178,7 +178,7 @@ class CreekVariantsIntegrationTest extends CygnusPlayerTestBase {
     }
 
     @Test
-    @DisplayName("Without a spot nothing starts, the next step tries again")
+    @DisplayName("Without a spot nothing starts, and it tries again after a short pause")
     void retriesWithoutASpot(Env env) {
         Instance instance = env.createFlatInstance();
         Player first = join(env, instance, 0);
@@ -190,7 +190,10 @@ class CreekVariantsIntegrationTest extends CygnusPlayerTestBase {
         assertTrue(variants.running().isEmpty());
 
         floor.set(true);
-        variants.tick(new SurvivorSnapshot(List.of(first), List.of(view(first, 0.5D))), 100L);
+        variants.tick(new SurvivorSnapshot(List.of(first), List.of(view(first, 0.5D))), CreekState.SEARCH_RETRY_MILLIS - 1L);
+        assertTrue(variants.running().isEmpty());
+
+        variants.tick(new SurvivorSnapshot(List.of(first), List.of(view(first, 0.5D))), CreekState.SEARCH_RETRY_MILLIS);
         assertEquals(1, variants.running().size());
     }
 
