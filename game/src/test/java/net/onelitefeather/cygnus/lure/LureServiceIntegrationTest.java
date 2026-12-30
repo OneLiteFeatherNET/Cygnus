@@ -81,6 +81,24 @@ class LureServiceIntegrationTest extends CygnusPlayerTestBase {
     }
 
     @Test
+    @DisplayName("A survivor whose company leaves is lured at the next step")
+    void companyLeavingAllowsTheLureAtOnce(Env env) {
+        Instance instance = flat(env);
+        Player survivor = join(env, instance, ALONE);
+        Player companion = join(env, instance, new Pos(10.5, 40, 0.5));
+        corpse(env, instance);
+        LureService service = service(ALWAYS, instance);
+        service.tick();
+        assertTrue(service.figureOf(survivor.getUuid()).isEmpty());
+
+        this.survivors.remove(companion);
+        this.clock.addAndGet(LureService.STEP_MILLIS);
+        service.tick();
+
+        assertTrue(service.figureOf(survivor.getUuid()).isPresent(), "company must not use up the roll");
+    }
+
+    @Test
     @DisplayName("A lone survivor sees a dead teammate, and the turnaround scare waits")
     void aloneWithCorpseShowsTheFigure(Env env) {
         Instance instance = flat(env);
