@@ -56,11 +56,22 @@ public final class CreekSight {
      * @return {@code true} if the player can see the creek
      */
     public boolean sees(Player observer, Entity creek) {
+        return this.faces(observer, creek) && observer.hasLineOfSight(creek);
+    }
+
+    /**
+     * Checks whether the creek is inside a player's view cone. Blocks in between do not matter here.
+     *
+     * @param observer the player
+     * @param creek    the creek's entity
+     * @return {@code true} if the creek is inside the cone
+     */
+    public boolean faces(Player observer, Entity creek) {
         if (!sameInstance(observer, creek)) return false;
 
         Pos eyes = observer.getPosition().add(0, observer.getEyeHeight(), 0);
         Pos body = creek.getPosition().add(0, creek.getEyeHeight(), 0);
-        return this.inView(eyes, body) && observer.hasLineOfSight(creek);
+        return this.inView(eyes, body);
     }
 
     /**

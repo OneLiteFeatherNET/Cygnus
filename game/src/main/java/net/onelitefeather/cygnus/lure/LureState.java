@@ -44,15 +44,22 @@ final class LureState {
     }
 
     /**
-     * Tells whether the survivor is due for a roll, and if so, sets the next one.
+     * Tells whether the survivor is due for a roll. Asking does not use the roll up.
      *
      * @param now the current time in milliseconds
      * @return {@code true} if a roll is due now
      */
     boolean rollDue(long now) {
-        if (now < this.nextRollAt) return false;
+        return now >= this.nextRollAt;
+    }
+
+    /**
+     * Uses the roll up and sets the next one.
+     *
+     * @param now the current time in milliseconds
+     */
+    void rolled(long now) {
         this.nextRollAt = now + ROLL_MILLIS;
-        return true;
     }
 
     @Nullable LureFigure figure() {
