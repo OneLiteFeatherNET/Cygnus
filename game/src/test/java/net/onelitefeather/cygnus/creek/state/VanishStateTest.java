@@ -80,6 +80,19 @@ class VanishStateTest {
     }
 
     @Test
+    @DisplayName("Without a fitting point he looks again only after a short pause")
+    void pausesAfterAFailedSearch() {
+        RecordingBody body = new RecordingBody(new Pos(50, 40, 50));
+        VanishState state = new VanishState(1000L);
+        state.tick(Contexts.context(1000L, body, Contexts.route(AHEAD), new ArrayList<>(), WATCHER));
+
+        long retry = 1000L + CreekState.SEARCH_RETRY_MILLIS;
+        assertSame(state, state.tick(Contexts.context(retry - 1L, body, Contexts.route(BEHIND), new ArrayList<>(), WATCHER)));
+        assertInstanceOf(PatrolState.class,
+                state.tick(Contexts.context(retry, body, Contexts.route(BEHIND), new ArrayList<>(), WATCHER)));
+    }
+
+    @Test
     @DisplayName("Coming back, he stops looking once he has found a hidden point")
     void stopsAtTheFirstHiddenPoint() {
         RecordingBody body = new RecordingBody(new Pos(50, 40, 50));

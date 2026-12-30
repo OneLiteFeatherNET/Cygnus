@@ -85,6 +85,7 @@ public final class StalkState implements CreekState {
     private long startedAt;
     private long seenSince = -1L;
     private long nextSoundAt = -1L;
+    private long nextSearchAt;
     private boolean stoodBehindTeammate;
     private boolean leftDecoy;
 
@@ -282,11 +283,13 @@ public final class StalkState implements CreekState {
      * @return {@code false} if there was no free spot in this step
      */
     private boolean relocate(CreekContext ctx, SurvivorView view, double min, double max) {
+        if (ctx.now() < this.nextSearchAt) return false;
         CreekConfig config = ctx.config();
         // The band's own minimum keeps the creek off the survivor. The fixed personal space would
         // find no spot at all once the band comes closer than that.
         Optional<Pos> spot = ctx.spots().beside(view.position(), min, max,
                 config.stalk().minAngle(), config.stalk().maxAngle(), List.of(view.eyes()), min, ctx.random());
+        if (spot.isEmpty()) this.nextSearchAt = ctx.now() + SEARCH_RETRY_MILLIS;
         spot.ifPresent(ctx.body()::teleport);
         return spot.isPresent();
     }

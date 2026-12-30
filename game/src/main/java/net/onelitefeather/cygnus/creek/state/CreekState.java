@@ -16,6 +16,12 @@ public interface CreekState {
     long MAX_WATCHED_MILLIS = 5000L;
 
     /**
+     * How long the creek waits after it found no spot before it looks for one again, in
+     * milliseconds. A search that fails checks every candidate, so it should not run every step.
+     */
+    long SEARCH_RETRY_MILLIS = 500L;
+
+    /**
      * Gets the body ready for this state. Called once, when the creek switches to it.
      *
      * @param ctx the current step

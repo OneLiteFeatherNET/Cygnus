@@ -398,6 +398,22 @@ class StalkStateTest {
     }
 
     @Test
+    @DisplayName("Too close without a free spot, he looks for one again only after a short pause")
+    void pausesAfterAFailedSearch() {
+        RecordingBody body = new RecordingBody(new Pos(0, 40, -5));
+        SpotFinder nowhere = new SpotFinder(Contexts.SETTINGS.sightRange(), _ -> Optional.empty());
+        StalkState state = new StalkState(TARGET, 60_000L);
+        state.enter(at(0L, body, target(0.3D, false)));
+        state.tick(Contexts.spots(at(0L, body, target(0.3D, false)), nowhere));
+
+        state.tick(at(CreekState.SEARCH_RETRY_MILLIS - 1L, body, target(0.3D, false)));
+        assertTrue(body.teleports.isEmpty());
+
+        state.tick(at(CreekState.SEARCH_RETRY_MILLIS, body, target(0.3D, false)));
+        assertEquals(1, body.teleports.size());
+    }
+
+    @Test
     @DisplayName("Inside the band and unseen he just stares")
     void staresInsideTheBand() {
         RecordingBody body = new RecordingBody(IN_THE_BAND);

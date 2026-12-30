@@ -12,13 +12,11 @@ import net.onelitefeather.cygnus.creek.world.SpotFinder;
 
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -129,17 +127,16 @@ final class CreekVariants {
         List<SurvivorView> views = survivors.views();
         this.tickRunning(survivors, now);
         if (now < this.allowedAt) return;
-        // Someone with no free spot next to them should not hold up everyone behind them.
-        Set<UUID> noSpot = new HashSet<>();
         int free = capacity(views.size()) - this.running.size();
         while (free > 0) {
             Optional<SurvivorView> target = pick(views, this.config.stalk().threshold(),
-                    id -> this.isFree(id, now) && !noSpot.contains(id) && mayHaunt.test(id));
+                    id -> this.isFree(id, now) && mayHaunt.test(id));
             if (target.isEmpty()) return;
             if (this.start(target.get(), now)) {
                 free--;
             } else {
-                noSpot.add(target.get().id());
+                // Someone with no free spot next to them should not hold up everyone behind them.
+                this.cooldowns.put(target.get().id(), now + CreekState.SEARCH_RETRY_MILLIS);
             }
         }
     }
