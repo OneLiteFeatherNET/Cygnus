@@ -20,6 +20,7 @@ import java.util.Set;
 public final class VanishState implements CreekState {
 
     private final long until;
+    private long nextSearchAt;
 
     /**
      * Sets up a vanish that ends at a fixed time.
@@ -68,7 +69,7 @@ public final class VanishState implements CreekState {
 
     @Override
     public CreekState tick(CreekContext ctx) {
-        if (ctx.now() < this.until) return this;
+        if (ctx.now() < this.until || ctx.now() < this.nextSearchAt) return this;
 
         List<Pos> observers = ctx.observerEyes();
         double distance = ctx.settings().respawnMinDistance();
@@ -85,6 +86,7 @@ public final class VanishState implements CreekState {
                 return new PatrolState();
             }
         }
+        this.nextSearchAt = ctx.now() + SEARCH_RETRY_MILLIS;
         return this;
     }
 }
