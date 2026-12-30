@@ -179,7 +179,8 @@ final class Creek {
      * </p>
      * <p>
      * Whether a block stands in between is only worked out within {@link #SIGHT_CHECK_DISTANCE}.
-     * Anyone farther away who does not see the creek counts as not having it in sight.
+     * Anyone farther away who does not see the creek counts as not having it in sight, and so does
+     * anyone it is hidden from.
      * </p>
      *
      * @param survivors the survivors of this step
@@ -193,12 +194,12 @@ final class Creek {
         for (int index = 0; index < players.size(); index++) {
             Player survivor = players.get(index);
             boolean shown = this.body.isVisibleTo(survivor.getUuid());
-            boolean sees = shown && this.sight().sees(survivor, this.body.entity());
-            // Seeing it already means nothing is in the way, so the ray only runs for the rest, and
-            // only for those close enough for it to matter.
-            boolean inSight = sees || (this.closeEnough(base.get(index), reach)
-                    && this.sight().clear(survivor, this.body.entity()));
-            views.add(base.get(index).withSight(sees, inSight));
+            boolean facing = shown && this.sight().faces(survivor, this.body.entity());
+            // Before its first step the creek is not shown to anyone yet, but may already catch someone.
+            boolean near = (shown || !this.entered) && this.closeEnough(base.get(index), reach);
+            // The ray is the expensive part, so it runs once at most and answers both questions.
+            boolean inSight = (facing || near) && this.sight().clear(survivor, this.body.entity());
+            views.add(base.get(index).withSight(facing && inSight, inSight));
         }
         return views;
     }
