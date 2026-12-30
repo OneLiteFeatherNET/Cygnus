@@ -53,7 +53,7 @@ dependencyResolutionManagement {
             version("apollo-protos", "0.2.10")
             version("protobuf", "4.28.0")
             version("guava", "33.8.0-jre")
-            version("falco", "3.0.4")
+            version("falco", "3.0.5")
             version("minestom-extensions", "2.2.0")
             version("sentry", "8.69.1")
             // The API is the only OpenTelemetry artifact Cygnus ships. Production attaches the
