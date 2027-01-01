@@ -5,6 +5,17 @@
 
 * **setup:** add support for data deletion ([#105](https://github.com/OneLiteFeatherNET/Cygnus/issues/105)) ([92670e5](https://github.com/OneLiteFeatherNET/Cygnus/commit/92670e5258e906c5c36e515185bebd678be9ba3a))
 
+## [2.24.2](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.24.1...v2.24.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.28.1 ([#522](https://github.com/OneLiteFeatherNET/Cygnus/issues/522)) ([9444ace](https://github.com/OneLiteFeatherNET/Cygnus/commit/9444ace50d0100195ac6677fdc93e8c09b5b8d21))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.28.2 ([#529](https://github.com/OneLiteFeatherNET/Cygnus/issues/529)) ([87034bc](https://github.com/OneLiteFeatherNET/Cygnus/commit/87034bcb80aa4ece4aad39356809eb2d85dca35d))
+* **deps:** update dependency com.google.protobuf:protobuf-java to v4.28.3 ([#530](https://github.com/OneLiteFeatherNET/Cygnus/issues/530)) ([ed44efc](https://github.com/OneLiteFeatherNET/Cygnus/commit/ed44efc1450243242df3bee9e30c2c6bd09f6e9a))
+* **deps:** update dependency com.lunarclient:apollo-protos to v0.2.11 ([#517](https://github.com/OneLiteFeatherNET/Cygnus/issues/517)) ([99a0815](https://github.com/OneLiteFeatherNET/Cygnus/commit/99a08153bb5842b3cd91fbca4eae5cf9d88f253b))
+* **deps:** update dependency com.lunarclient:apollo-protos to v0.2.12 ([#532](https://github.com/OneLiteFeatherNET/Cygnus/issues/532)) ([2455287](https://github.com/OneLiteFeatherNET/Cygnus/commit/2455287f82b84e278d946b2bb17112cc4475dc07))
+
 ## [2.24.1](https://github.com/OneLiteFeatherNET/Cygnus/compare/v2.24.0...v2.24.1) (2026-12-30)
 
 

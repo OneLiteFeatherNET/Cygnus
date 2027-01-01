@@ -3,4 +3,4 @@ plugins {
 }
 
 group = "net.onelitefeather"
-version = "2.24.1" // x-release-please-version
+version = "2.24.2" // x-release-please-version
